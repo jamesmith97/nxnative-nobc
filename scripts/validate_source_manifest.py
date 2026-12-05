@@ -50,7 +50,7 @@ def validate_manifest(data: Any) -> dict[str, Any]:
         name = item.get("name")
         if not isinstance(name, str) or not name or len(name) > 255:
             raise ManifestError(f"{prefix}.name must be 1–255 characters")
-        if name in {".", ".."} or "/" in name or "\\\\" in name or PurePosixPath(name).name != name:
+        if name in {".", ".."} or "/" in name or "\\" in name or PurePosixPath(name).name != name:
             raise ManifestError(f"{prefix}.name must be a plain filename")
         folded = name.casefold()
         if folded in names:
@@ -116,7 +116,7 @@ def main() -> int:
     except (OSError, json.JSONDecodeError, ManifestError) as exc:
         print(f"manifest rejected: {exc}", file=sys.stderr)
         return 2
-    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\\n"
+    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.output:
         with open(args.output, "w", encoding="utf-8") as target:
             target.write(rendered)
