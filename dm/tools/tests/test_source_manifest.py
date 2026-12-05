@@ -36,6 +36,14 @@ class SourceManifestTests(unittest.TestCase):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 1, "files": [row(), row("GAME.NSP")]})
 
+    def test_accepts_pending_server_digest(self):
+        result = MODULE.validate_manifest({
+            "schema": 1,
+            "files": [row(sha256=None, hash_status="pending_server_verification")],
+        })
+        self.assertIsNone(result["files"][0]["sha256"])
+        self.assertFalse(result["integrity_verified"])
+
     def test_rejects_bad_digest(self):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 1, "files": [row(sha256="1234")]})
