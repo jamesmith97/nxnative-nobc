@@ -8,13 +8,12 @@ python3 scripts/validate_source_manifest.py nxnative-source-manifest.json
 ```
 
 The validator checks schema, file count, plain filenames, duplicate names,
-supported extensions, positive byte sizes and SHA-256 syntax. It labels NSP,
+supported extensions, positive byte sizes and SHA-256 syntax when supplied; a missing digest is explicitly marked for server-side verification. It labels NSP,
 XCI, NSZ, XCZ and NUP as package candidates. ZIP/7z/RAR files are only marked
 as archives requiring isolated extraction; they are not direct inputs to the
 packing script.
 
-**Security boundary:** the manifest is browser-generated and untrusted. Its
-size and SHA-256 fields are client-reported claims, not proof of uploaded bytes.
+**Security boundary:** the manifest is browser-generated and untrusted. Its size is client-reported, and the browser intentionally does not hash multi-gigabyte files in memory. The server must compute SHA-256 from the received bytes.
 A future receiving service must stream-hash the actual uploaded object and
 compare the digest before it accepts the object. This validator never authorizes
 a survey or build, never reads package bytes, and never handles `prod.keys`.
