@@ -18,17 +18,17 @@ h1{font-size:clamp(27px,5vw,42px);line-height:1.15;margin:8px 0 10px}p{color:var
 <body><main>
 <header class="top"><div class="brand">NXNATIVE <span style="color:var(--accent)">/ INTAKE</span></div><span class="tag">PRE-BUILD WORKSPACE</span></header>
 <h1>นำเข้าเกมและตรวจสอบ Source</h1>
-<p>เลือกไฟล์จากอุปกรณ์เพื่อจัดทำรายการ ตรวจชนิดไฟล์ ขนาด และ SHA-256 ในเบราว์เซอร์ ก่อนส่งเข้าสู่ระบบประมวลผลในขั้นตอนถัดไป</p>
+<p>เลือกไฟล์จากอุปกรณ์เพื่อจัดทำรายการ ตรวจชนิดไฟล์และขนาดในเบราว์เซอร์ จากนั้นให้ระบบปลายทางตรวจ SHA-256 แบบสตรีมโดยไม่โหลดไฟล์ทั้งก้อนเข้า RAM</p>
 <section class="panel">
  <div class="row"><h2 style="font-size:18px;margin:0">1 · เลือกไฟล์เกม</h2><span class="small">ไฟล์ยังอยู่ในอุปกรณ์ของคุณ</span></div>
  <div id="drop" class="drop" role="button" tabindex="0"><strong>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง</strong><span class="small">รองรับ NSP · XCI · NSZ · XCZ · NUP และไฟล์ข้อมูลประกอบ</span><div style="margin-top:15px"><button class="btn" type="button" id="choose">เลือกไฟล์</button></div></div>
  <input id="picker" type="file" multiple accept=".nsp,.xci,.nsz,.xcz,.nup,.zip,.7z,.rar">
  <div id="files" class="files"><div class="small">ยังไม่มีไฟล์ที่เลือก</div></div>
- <div class="actions"><button class="btn secondary" id="clear" disabled>ล้างรายการ</button><button class="btn" id="manifest" disabled>ส่งออกรายงานตรวจไฟล์</button></div>
+ <div class="actions"><button class="btn secondary" id="clear" disabled>ล้างรายการ</button><button class="btn" id="manifest" disabled>สร้างรายการนำเข้า</button></div>
 </section>
 <section class="panel">
  <h2 style="font-size:18px;margin:0 0 14px">2 · ขั้นตอนตรวจสอบ</h2>
- <div class="steps"><div class="step"><b>01 · Intake</b>เลือกไฟล์และจัดทำ manifest</div><div class="step"><b>02 · Integrity</b>ขนาดและ SHA-256</div><div class="step"><b>03 · Survey</b>อ่าน metadata และ Title ID</div><div class="step"><b>04 · Profile</b>ตรวจ provisional profile</div></div>
+ <div class="steps"><div class="step"><b>01 · Intake</b>เลือกไฟล์และจัดทำ manifest</div><div class="step"><b>02 · Integrity</b>ตรวจ SHA-256 บนเซิร์ฟเวอร์</div><div class="step"><b>03 · Survey</b>อ่าน metadata และ Title ID</div><div class="step"><b>04 · Profile</b>ตรวจ provisional profile</div></div>
  <p class="small" style="margin-top:14px">ขั้นตอน 03–04 จะทำบน Runner ที่มีเครื่องมือของ Nxnative หลังเชื่อมต่อ backend แล้วเท่านั้น</p>
 </section>
 <div class="notice"><b>สถานะการเชื่อมต่อ:</b> หน้านี้เป็นส่วนติดต่อผู้ใช้และตรวจไฟล์ในเครื่องเท่านั้น ยังไม่มี backend รับส่งไฟล์หรือสั่ง GitHub Actions จึงยังไม่อัปโหลดไฟล์และไม่เริ่ม Build IPA</div>
@@ -44,5 +44,5 @@ function render(){filesEl.innerHTML='';if(!selected.length)filesEl.innerHTML='<d
 document.querySelector('#choose').onclick=()=>picker.click();drop.onclick=e=>{if(e.target.id!=='choose')picker.click()};drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();picker.click()}};picker.onchange=()=>{add(picker.files);picker.value=''};
 for(const ev of ['dragenter','dragover'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')});for(const ev of ['dragleave','drop'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')});drop.addEventListener('drop',e=>add(e.dataTransfer.files));
 clear.onclick=()=>{selected=[];render()};
-manifest.onclick=async()=>{manifest.disabled=true;manifest.textContent='กำลังคำนวณ SHA-256…';const rows=[];for(let i=0;i<selected.length;i++){const f=selected[i],el=filesEl.querySelector('[data-index="'+i+'"] .pill');try{const hash=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());const hex=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');rows.push({name:f.name,size_bytes:f.size,type:kind(f),sha256:hex,last_modified:new Date(f.lastModified).toISOString()});el.textContent='SHA-256 ผ่าน';el.classList.add('ok')}catch(err){rows.push({name:f.name,size_bytes:f.size,type:kind(f),error:String(err)});el.textContent='ตรวจไม่สำเร็จ';el.classList.add('warn')}}const data={schema:1,created_at:new Date().toISOString(),notice:'Local file manifest only. Does not prove package validity or identify base/update/DLC.',files:rows};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nxnative-source-manifest.json';a.click();URL.revokeObjectURL(a.href);manifest.textContent='ส่งออกรายงานตรวจไฟล์';manifest.disabled=false};
+manifest.onclick=()=>{manifest.disabled=true;manifest.textContent='กำลังสร้างรายการ…';const rows=selected.map(f=>({name:f.name,size_bytes:f.size,type:kind(f),sha256:null,hash_status:'pending_server_verification',last_modified:new Date(f.lastModified).toISOString()}));filesEl.querySelectorAll('.pill').forEach(el=>{el.textContent='รอตรวจ SHA-256 บนเซิร์ฟเวอร์';el.classList.add('warn')});const data={schema:1,created_at:new Date().toISOString(),notice:'Metadata only. SHA-256 must be computed from received bytes by the server; this manifest does not prove package validity.',files:rows};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nxnative-source-manifest.json';a.click();URL.revokeObjectURL(a.href);manifest.textContent='สร้างรายการนำเข้า';manifest.disabled=false};
 </script></body></html>
