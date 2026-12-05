@@ -61,8 +61,12 @@ def validate_manifest(data: Any) -> dict[str, Any]:
         if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
             raise ManifestError(f"{prefix}.size_bytes must be a positive integer")
         digest = item.get("sha256")
-        if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
-            raise ManifestError(f"{prefix}.sha256 must be 64 hexadecimal characters")
+        if digest is not None and (
+            not isinstance(digest, str) or not SHA256_RE.fullmatch(digest)
+        ):
+            raise ManifestError(f"{prefix}.sha256 must be null or 64 hexadecimal characters")
+        if digest is None and item.get("hash_status") != "pending_server_verification":
+            raise ManifestError(f"{prefix}.hash_status must confirm server verification is pending")
 
         suffix = PurePosixPath(name).suffix.lower()
         if suffix in PACKAGE_TYPES:
@@ -78,7 +82,7 @@ def validate_manifest(data: Any) -> dict[str, Any]:
         normalized.append({
             "name": name,
             "size_bytes": size,
-            "sha256": digest.lower(),
+            "sha256": digest.lower() if digest else None,
             "category": category,
         })
 
@@ -86,10 +90,8 @@ def validate_manifest(data: Any) -> dict[str, Any]:
         "schema": 1,
         "valid": True,
         "metadata_trust": "client_reported_unverified",
-        "integrity_note": (
-            "SHA-256 values were reported by the browser; the receiver must "
-            "re-hash uploaded bytes before accepting them."
-        ),
+        "integrity_verified": False,
+        "integrity_note": "The receiving service must hash the uploaded bytes before accepting them.",
         "file_count": len(normalized),
         "package_count": package_count,
         "archive_count": archive_count,
