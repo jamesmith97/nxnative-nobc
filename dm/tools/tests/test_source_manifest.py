@@ -4,8 +4,8 @@ from pathlib import Path
 
 MODULE_PATH = Path(__file__).resolve().parents[3] / "scripts" / "validate_source_manifest.py"
 SPEC = importlib.util.spec_from_file_location("validate_source_manifest", MODULE_PATH)
-MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
