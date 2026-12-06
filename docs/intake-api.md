@@ -49,3 +49,8 @@ This service is a minimal single-instance prototype: it has no multi-instance
 coordination, resumable chunk checksums, account-level quotas, malware scanning,
 or token broker. Do not scale horizontally or expose it to untrusted users
 until those controls are added and reviewed.
+
+
+## Expired-upload cleanup
+
+Run `NXNATIVE_CLEANUP_ONLY=1 python server.py` as a scheduled one-shot process using the same persistent upload volume and TTL configuration. It removes expired upload sessions and prints only the number removed. Do not run this cleanup command concurrently with active upload workers on a shared multi-instance volume; the current implementation is single-instance/local-filesystem only.
