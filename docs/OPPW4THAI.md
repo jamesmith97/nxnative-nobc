@@ -25,14 +25,30 @@ Purpose: produce a Thai-first iOS launcher/runtime package for the user's own Ja
    - No IPA build, signing, installation or merge until source survey, profile, packaging design and CI checks are ready.
    - Test on supported hardware and report untested behavior explicitly.
 
-## Architecture hypothesis (must be validated)
+## Source-survey findings (verified in repository source)
 
-- iOS app bundle: launcher UI, Nxnative runtime, required frameworks and minimal immutable resources.
-- App-managed external storage: imported game data and per-game mutable data.
-- Runtime: loads the selected title through a verified profile and supported content layout.
-- Launcher: Thai UI for game selection/import, integrity checks, graphics/audio/controller settings, logs and storage management.
+### External game data is already supported for RomFS
 
-This is a design hypothesis, not a statement that current code already supports external game data. First trace the packer, app bundle layout, runtime resource lookup and iOS file access model. If the runtime requires files inside the bundle, implement and test an explicit external-data resolver before moving large assets out.
+- `dm/ios/tools/build_ipa.sh` documents `DM_COPY_ROMFS=NO`: the game RomFS is omitted from the IPA.
+- In that mode the build writes `romfs.id` into the app bundle. `dm/ios/Sources/main.m` accepts only a complete `Documents/romfs.img` whose identity matches that build; it also supports a `Documents/romfs` folder fallback. The locator checks the app bundle only as a fallback for normal bundled builds.
+- `dm/tools/romfs_image.py` creates the single-file RomFS image. `scripts/push_romfs.sh` transfers it to the app's `Documents/romfs.img` and verifies the remote byte count before renaming the `.part` file.
+- `dm/ios/tests/test_romfs_startup.py` exercises the actual locator, including slim-build identity rejection and a valid external image. `dm/ios/tests/test_ipa_unsigned.py` verifies that `DM_COPY_ROMFS=NO` omits RomFS while retaining the runtime and identity marker.
+
+**Conclusion:** the runtime already has a tested external-storage path for the main RomFS. This makes a slim IPA technically viable without inventing a new resolver. It does not mean the app currently imports the data itself: the existing transfer script requires a connected device and developer tooling, so an iPhone-native import workflow remains separate work.
+
+### DLC and other resources
+
+- `main.m` resolves add-on content from `Documents/aoc` before the bundled `<App>/aoc`; an empty Documents folder explicitly overrides bundled DLC.
+- The existing `push_romfs.sh` synchronizes DLC through AFC when available. Its comments explicitly warn that the `devicectl` path cannot safely replace DLC in the same way.
+- Shader libraries and runtime resources remain packaged with the app. The current evidence does not justify moving them out.
+
+### Packaging and launcher observations
+
+- `pack_ipa.py` already packs the app, shaders, add-on content and RomFS from separate source mappings, supports skip rules and incremental reuse, and has regression tests for archive integrity and repeat builds.
+- `Launcher.swift`, `LauncherRow.swift`, `LauncherSettings.swift` and `GameMenu.swift` currently contain many hard-coded English strings. Settings labels, notes and choice labels are generated from `dm/games/settings.tsv` and game control metadata, so translating only the SwiftUI chrome would leave substantial English text visible.
+- `dm/ios/project.yml` currently has no localization resource catalog configured. A complete Thai-first pass must cover launcher chrome, dynamic setting metadata, game-language labels, errors/status text, and the in-game menu.
+
+These findings are source-level evidence. No IPA has yet been built or inspected for this project, and no Japanese ONE PIECE dump has been surveyed.
 
 ## Work plan
 
