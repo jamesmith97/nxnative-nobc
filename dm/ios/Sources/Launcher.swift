@@ -23,15 +23,15 @@ private struct CloudSavesSection: View {
     var body: some View {
         Section {
             HStack {
-                Text("Cloud saves")
+                Text(dmThai("Cloud saves"))
                 Spacer()
-                Text(folder.isEmpty ? "Off" : (folder as NSString).lastPathComponent)
+                Text(folder.isEmpty ? dmThai("Off") : (folder as NSString).lastPathComponent)
                     .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
-            Button(folder.isEmpty ? "Choose a folder in iCloud Drive…" : "Choose a different folder…", action: choose)
+            Button(folder.isEmpty ? dmThai("Choose a folder in iCloud Drive…") : dmThai("Choose a different folder…"), action: choose)
                 .disabled(checking)
             if !folder.isEmpty {
-                Button("Turn off cloud saves", role: .destructive, action: clear)
+                Button(dmThai("Turn off cloud saves"), role: .destructive, action: clear)
                     .disabled(checking)
             }
         } footer: {
@@ -92,18 +92,18 @@ private struct LauncherView: View {
         .confirmationDialog(SaveSyncReport.chooseTitle, isPresented: isAsking(.choose), titleVisibility: .visible, presenting: report) { r in
             Button(r.localLabel(here: "iPhone")) { go(r.localChoice) }
             Button(r.cloudLabel) { go(r.cloudChoice) }
-            Button("Cancel", role: .cancel) {}
+            Button("ยกเลิก", role: .cancel) {}
         } message: { r in Text(r.chooseMessage(here: "iPhone")) }
         .confirmationDialog(SaveSyncReport.unreadableTitle, isPresented: isAsking(.unreadable), titleVisibility: .visible, presenting: report) { r in
-            Button("Play This iPhone's Save") { go("offline") }   // the mount does not wait for the cloud again
-            Button("Try Again") { DispatchQueue.main.async { start() } }
-            Button("Cancel", role: .cancel) {}
+            Button("ใช้ข้อมูลบันทึกใน iPhone เครื่องนี้") { go("offline") }   // the mount does not wait for the cloud again
+            Button("ลองอีกครั้ง") { DispatchQueue.main.async { start() } }
+            Button("ยกเลิก", role: .cancel) {}
         } message: { r in Text(r.unreadableMessage(here: "iPhone")) }
         .confirmationDialog(SaveSyncReport.missingTitle, isPresented: isAsking(.missing), titleVisibility: .visible, presenting: report) { r in
-            Button("Try Again") { DispatchQueue.main.async { start() } }
-            Button("Play Without Sending") { go("offline") }   // this iPhone's save, not sent: the next start compares again
+            Button("ลองอีกครั้ง") { DispatchQueue.main.async { start() } }
+            Button("เล่นโดยไม่ส่งข้อมูล") { go("offline") }   // this iPhone's save, not sent: the next start compares again
             Button(r.sendLabel(here: "iPhone"), role: .destructive) { go(r.localChoice) }   // local:none
-            Button("Cancel", role: .cancel) {}
+            Button("ยกเลิก", role: .cancel) {}
         } message: { r in Text(r.missingMessage(here: "iPhone")) }
         .task {
             while !Task.isCancelled {
@@ -149,7 +149,7 @@ private struct LauncherView: View {
             ForEach(m.sections, id: \.self) { section in
                 let rows = m.rows(in: section)
                 if !rows.isEmpty {
-                    Section(section) {
+                    Section(dmThai(section)) {
                         ForEach(rows) { row in
                             SettingRow(s: row, m: m)
                             if row.env == "DM_NETWORK", m.values["DM_NETWORK"] == "lan" { LanPeersField(m: m) }
@@ -158,10 +158,10 @@ private struct LauncherView: View {
                 }
             }
             Section {
-                Button("Reset to tested defaults") { m.reset() }
+                Button(dmThai("Reset to tested defaults")) { m.reset() }
                     .disabled(!m.changed)
             } footer: {
-                Text("Brings back all settings this game was tested with.")
+                Text(dmThai("Brings back all settings this game was tested with."))
             }
             // The background save check reads the selected folder until it returns.
             CloudSavesSection(
@@ -179,7 +179,7 @@ private struct LauncherView: View {
             }
             Section {
                 HStack {
-                    Text("Memory available")
+                    Text(dmThai("Memory available"))
                     Spacer()
                     Text(ByteCountFormatter.string(fromByteCount: Int64(memory), countStyle: .memory)).monospacedDigit().foregroundStyle(.secondary)
                 }
@@ -190,12 +190,12 @@ private struct LauncherView: View {
     }
 
     @ViewBuilder var playButton: some View {
-        let button = Button(action: start) { Text("Play").font(.title3.weight(.semibold)).frame(maxWidth: 220) }.controlSize(.large).disabled(checking)
+        let button = Button(action: start) { Text(dmThai("Play")).font(.title3.weight(.semibold)).frame(maxWidth: 220) }.controlSize(.large).disabled(checking)
         if #available(iOS 26.0, *) { button.buttonStyle(.glassProminent) } else { button.buttonStyle(.borderedProminent) }
         if checking {
             VStack(spacing: 6) {
-                HStack(spacing: 6) { ProgressView(); Text("Checking the cloud save…").font(.callout).foregroundStyle(.secondary) }
-                Button("Play Without It") { check += 1; go("offline") }.font(.callout)
+                HStack(spacing: 6) { ProgressView(); Text("กำลังตรวจสอบข้อมูลบันทึกบน iCloud…").font(.callout).foregroundStyle(.secondary) }
+                Button("เล่นโดยไม่ใช้ข้อมูลนี้") { check += 1; go("offline") }.font(.callout)
             }
         }
     }
