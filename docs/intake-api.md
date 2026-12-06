@@ -1,0 +1,61 @@
+# Streaming intake API
+
+This is a receiving service, not a game parser or build runner. It streams chunks
+to a mounted persistent volume and hashes the completed files from disk. It
+does not read a multi-gigabyte file into RAM.
+
+## Configuration
+
+- `NXNATIVE_UPLOAD_TOKEN`: random bearer secret, at least 32 characters.
+- `NXNATIVE_ALLOWED_ORIGINS`: comma-separated exact HTTPS origins of the web UI.
+- `NXNATIVE_UPLOAD_DIR`: persistent volume path (default `/data/uploads`).
+- `NXNATIVE_MAX_FILE_BYTES`: default 80 GiB.
+- `NXNATIVE_MAX_TOTAL_BYTES`: default 100 GiB.
+- `NXNATIVE_CHUNK_BYTES`: default 16 MiB; allowed 1–64 MiB.
+- `NXNATIVE_UPLOAD_TTL_SECONDS`: default 24 hours.
+- `PORT`: default 8080.
+
+Never put the bearer token in the static browser page or source control. A
+public deployment needs an authenticated session/token broker; the browser
+must not contain a shared service-wide secret. The API is therefore not ready
+to expose to the public web page until that broker is implemented.
+
+## API
+
+All endpoints except preflight require `Authorization: Bearer …`. Origins are
+checked against the exact allowlist.
+
+1. `GET /health` — liveness only.
+2. `POST /v1/uploads` — JSON manifest; returns an upload ID and chunk size.
+3. `PUT /v1/uploads/{id}/files/{index}` — raw bytes with
+   `Content-Range: bytes start-end/total`. Chunks must be sequential, at most
+   the configured chunk size, and retried from the last acknowledged offset.
+4. `POST /v1/uploads/{id}/finalize` — streams every completed file from disk,
+   verifies byte count and SHA-256, and marks the intake as integrity-verified.
+
+The final response always has `ready_for_survey: false` and
+`build_enabled: false`. A separate metadata inspection/classification gate is
+required before the existing survey/profile process can be called.
+
+## Storage and deployment
+
+Mount a persistent volume at `/data`. Run behind HTTPS. Keep upload folders
+private (0700), restrict CORS, set a high-entropy token, monitor disk capacity,
+and run `cleanup_expired()` periodically from a separate scheduled process.
+Do not store `prod.keys` alongside game packages. Do not commit game files,
+keys, tokens, or upload data.
+
+This service is a minimal single-instance prototype: it has no multi-instance
+coordination, resumable chunk checksums, account-level quotas, malware scanning,
+or token broker. Do not scale horizontally or expose it to untrusted users
+until those controls are added and reviewed.
+
+
+## Expired-upload cleanup
+
+Run `NXNATIVE_CLEANUP_ONLY=1 python server.py` as a scheduled one-shot process using the same persistent upload volume and TTL configuration. It removes expired upload sessions and prints only the number removed. Do not run this cleanup command concurrently with active upload workers on a shared multi-instance volume; the current implementation is single-instance/local-filesystem only.
+
+
+## Storage and session guardrails
+
+The service limits active uploads with `NXNATIVE_MAX_ACTIVE_UPLOADS` (default 3) and preserves a free-space reserve with `NXNATIVE_MIN_FREE_BYTES` (default 2 GiB). Before creating a session, it rejects requests with HTTP 429 when the active-session cap is reached or HTTP 507 when the declared upload size plus reserve exceeds currently free disk space. These checks are single-process safeguards, not a substitute for platform-level volume quotas or multi-instance coordination. Configure limits for the actual persistent volume before deployment.

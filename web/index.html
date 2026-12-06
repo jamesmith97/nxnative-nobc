@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Nxnative · ระบบนำเข้าเกม</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111c2e;--line:#26364d;--muted:#9aabc1;--text:#eef4fb;--accent:#70b7ff;--ok:#63d6a0;--warn:#f5c66b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101b2d);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:920px;margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}.brand{font-weight:800;letter-spacing:.04em}.tag{border:1px solid var(--line);border-radius:99px;padding:5px 10px;color:var(--muted);font-size:12px}
+h1{font-size:clamp(27px,5vw,42px);line-height:1.15;margin:8px 0 10px}p{color:var(--muted);margin:0 0 18px}.panel{background:rgba(17,28,46,.94);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0}
+.drop{border:1.5px dashed #4b6687;border-radius:14px;padding:30px 16px;text-align:center;background:#0d1829;cursor:pointer}.drop.drag{border-color:var(--accent);background:#12243a}.drop strong{display:block;font-size:18px;margin-bottom:6px}.btn{border:0;border-radius:10px;padding:11px 16px;background:#2879c9;color:white;font-weight:700;cursor:pointer}.btn.secondary{background:#26364d}.btn:disabled{opacity:.4;cursor:not-allowed}input[type=file]{display:none}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.small{font-size:12px;color:var(--muted)}.files{margin-top:14px}.file{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.file:last-child{border:0}.name{overflow-wrap:anywhere;font-weight:650}.meta{font-size:12px;color:var(--muted)}.pill{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:3px 8px;color:var(--muted);white-space:nowrap}.pill.ok{color:var(--ok);border-color:#28634c}.pill.warn{color:var(--warn);border-color:#70572c}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.step{padding:10px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:12px}.step b{display:block;color:var(--text);font-size:13px;margin-bottom:4px}
+.notice{border-left:3px solid var(--warn);padding:10px 12px;background:#241f16;color:#e8d5aa;border-radius:5px;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,1fr)}.panel{padding:16px}.drop{padding:24px 12px}}
+</style></head>
+<body><main>
+<header class="top"><div class="brand">NXNATIVE <span style="color:var(--accent)">/ นำเข้าเกม</span></div><span class="tag">พื้นที่เตรียมข้อมูลก่อนสร้างเกม</span></header>
+<h1>นำเข้าเกมและตรวจสอบ Source</h1>
+<p>เลือกไฟล์จากอุปกรณ์เพื่อจัดทำรายการ ตรวจชนิดไฟล์และขนาดในเบราว์เซอร์ จากนั้นให้ระบบปลายทางตรวจ SHA-256 แบบสตรีมโดยไม่โหลดไฟล์ทั้งก้อนเข้า RAM</p>
+<section class="panel">
+ <div class="row"><h2 style="font-size:18px;margin:0">1 · เลือกไฟล์เกม</h2><span class="small">ไฟล์ยังอยู่ในอุปกรณ์ของคุณ</span></div>
+ <div id="drop" class="drop" role="button" tabindex="0"><strong>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวาง</strong><span class="small">รองรับ NSP · XCI · NSZ · XCZ · NUP และไฟล์ข้อมูลประกอบ</span><div style="margin-top:15px"><button class="btn" type="button" id="choose">เลือกไฟล์</button></div></div>
+ <input id="picker" type="file" multiple accept=".nsp,.xci,.nsz,.xcz,.nup,.zip,.7z,.rar">
+ <div id="files" class="files"><div class="small">ยังไม่มีไฟล์ที่เลือก</div></div>
+ <div class="actions"><button class="btn secondary" id="clear" disabled>ล้างรายการ</button><button class="btn" id="manifest" disabled>สร้างรายการนำเข้า</button></div>
+</section>
+<section class="panel">
+ <h2 style="font-size:18px;margin:0 0 14px">2 · ขั้นตอนตรวจสอบ</h2>
+ <div class="steps"><div class="step"><b>01 · นำเข้าไฟล์</b>เลือกไฟล์และจัดทำรายการไฟล์</div><div class="step"><b>02 · ตรวจสอบความถูกต้อง</b>ตรวจค่า SHA-256 บนเซิร์ฟเวอร์</div><div class="step"><b>03 · สำรวจข้อมูลเกม</b>อ่านข้อมูลกำกับและรหัสเกม</div><div class="step"><b>04 · โปรไฟล์</b>ตรวจสอบโปรไฟล์เบื้องต้น</div></div>
+ <p class="small" style="margin-top:14px">ขั้นตอน 03–04 จะทำบน Runner ที่มีเครื่องมือของ Nxnative หลังเชื่อมต่อ backend แล้วเท่านั้น</p>
+</section>
+<div class="notice"><b>สถานะการเชื่อมต่อ:</b> หน้านี้เป็นส่วนติดต่อผู้ใช้และตรวจไฟล์ในเครื่องเท่านั้น ยังไม่มี backend รับส่งไฟล์หรือสั่ง GitHub Actions จึงยังไม่อัปโหลดไฟล์และไม่เริ่ม Build IPA</div>
+<footer class="small" style="margin-top:22px">Nxnative · ต้นแบบระบบนำเข้าไฟล์เกม · หน้านี้ไม่อัปโหลดข้อมูลเกมหรือไฟล์กุญแจถอดรหัส</footer>
+</main>
+<script>
+const picker=document.querySelector('#picker'),drop=document.querySelector('#drop'),filesEl=document.querySelector('#files'),clear=document.querySelector('#clear'),manifest=document.querySelector('#manifest');
+let selected=[];
+const fmt=n=>n<1024**3?(n/1024**2).toFixed(1)+' MB':(n/1024**3).toFixed(2)+' GB';
+const kind=f=>{const e=f.name.split('.').pop().toLowerCase();return ({nsp:'แพ็กเกจ NSP',xci:'แพ็กเกจ XCI',nsz:'แพ็กเกจ NSZ',xcz:'แพ็กเกจ XCZ',nup:'คอนเทนเนอร์ NUP',zip:'ไฟล์บีบอัด',7z:'Archive',rar:'Archive'})[e]||'ไฟล์ประเภทอื่น'};
+function add(list){for(const f of list){if(!selected.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))selected.push(f)}render()}
+function render(){filesEl.innerHTML='';if(!selected.length)filesEl.innerHTML='<div class="small">ยังไม่มีไฟล์ที่เลือก</div>';selected.forEach((f,i)=>{const el=document.createElement('div');el.className='file';const left=document.createElement('div');left.innerHTML='<div class="name"></div><div class="meta"></div>';left.querySelector('.name').textContent=f.name;left.querySelector('.meta').textContent=kind(f)+' · '+fmt(f.size);const right=document.createElement('span');right.className='pill';right.textContent='รอตรวจ SHA-256 บนเซิร์ฟเวอร์';el.append(left,right);el.dataset.index=i;filesEl.append(el)});clear.disabled=!selected.length;manifest.disabled=!selected.length}
+document.querySelector('#choose').onclick=()=>picker.click();drop.onclick=e=>{if(e.target.id!=='choose')picker.click()};drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();picker.click()}};picker.onchange=()=>{add(picker.files);picker.value=''};
+for(const ev of ['dragenter','dragover'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')});for(const ev of ['dragleave','drop'])drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')});drop.addEventListener('drop',e=>add(e.dataTransfer.files));
+clear.onclick=()=>{selected=[];render()};
+manifest.onclick=()=>{manifest.disabled=true;manifest.textContent='กำลังสร้างรายการ…';const rows=selected.map(f=>({name:f.name,size_bytes:f.size,type:kind(f),sha256:null,hash_status:'pending_server_verification',last_modified:new Date(f.lastModified).toISOString()}));filesEl.querySelectorAll('.pill').forEach(el=>{el.textContent='รอตรวจ SHA-256 บนเซิร์ฟเวอร์';el.classList.add('warn')});const data={schema:1,created_at:new Date().toISOString(),notice:'ข้อมูลรายการไฟล์เท่านั้น เซิร์ฟเวอร์ต้องคำนวณ SHA-256 จากข้อมูลที่ได้รับจริง รายการนี้ยังไม่ยืนยันความถูกต้องของแพ็กเกจ',files:rows};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='รายการไฟล์เกม-nxnative.json';a.click();URL.revokeObjectURL(a.href);manifest.textContent='สร้างรายการนำเข้า';manifest.disabled=false};
+</script></body></html>

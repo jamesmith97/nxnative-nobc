@@ -166,7 +166,10 @@ class GlobalMemory(unittest.TestCase):
                     pool = {(b['cb_slot'], b['cb_offset']) for b in res['sbufs']} & {(255, 0), (255, 1)}   # the pool table and its write log
                     self.assertEqual(bool(pool), args.get('via') == 'pointer', res['sbufs'])
                     spv = work / (name + '.spv')
-                    subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', str(spv)], check=True)
+                    valid = subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', str(spv)], capture_output=True, text=True)
+                    if valid.returncode:
+                        dump = subprocess.run([str(SPIRV_CROSS), str(spv)], capture_output=True, text=True)
+                        self.fail(f"spirv-val rejected {name}.spv:\\n{valid.stderr}\\nSPIR-V disassembly:\\n{dump.stdout}\\n{dump.stderr}")
                     if op == 'cas' and args.get('runs', True):
                         self.assertIn(OP_ATOMIC_COMPARE_EXCHANGE, spirv_opcodes(spv), 'ATOM.CAS must compare and exchange')
                     msl = work / (name + '.metal')
