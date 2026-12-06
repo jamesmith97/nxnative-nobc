@@ -18,8 +18,8 @@ struct SettingRow: View {
 
     private var settingLabel: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(s.label)
-            if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.secondary) }
+            Text(dmThai(s.label))
+            if !note.isEmpty { Text(dmThai(note)).font(.footnote).foregroundStyle(.secondary) }
         }
     }
 
@@ -28,7 +28,7 @@ struct SettingRow: View {
             switch s.kind {
             case "choice":
                 Picker(selection: m.binding(s)) {
-                    ForEach(offeredOptions(s, current: m.values[s.env]), id: \.[0]) { Text($0[1]).tag($0[0]) }
+                    ForEach(offeredOptions(s, current: m.values[s.env]), id: \.[0]) { Text(dmThai($0[1])).tag($0[0]) }
                 } label: {
                     settingLabel
                 }
@@ -116,8 +116,8 @@ struct LanPeersField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Players on this network")
-            Text("Addresses of the other players, separated by commas, when they do not appear on their own. Each must be on this Wi-Fi or Ethernet.")
+            Text(dmThai("Players on this network"))
+            Text("เพิ่มที่อยู่ของผู้เล่นคนอื่นโดยคั่นด้วยจุลภาค เมื่อระบบไม่พบโดยอัตโนมัติ ทุกเครื่องต้องใช้ Wi-Fi หรือ Ethernet เครือข่ายเดียวกัน")
                 .font(.footnote).foregroundStyle(.secondary)
             TextField("192.168.0.101, 192.168.0.102", text: $text)
                 .disabled(locked)
