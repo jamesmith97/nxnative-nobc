@@ -100,6 +100,54 @@ class IntakeApiTests(unittest.TestCase):
                                  "POST", {"Content-Type": "application/json"})
         self.assertEqual(result["files"][0]["sha256"], hashlib.sha256(payload).hexdigest())
 
+    def test_rejects_new_session_when_active_limit_is_reached(self):
+        manifest = {"schema": 1, "files": [{
+            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+            "hash_status": "pending_server_verification",
+        }]}
+        previous = SERVER.MAX_ACTIVE_UPLOADS
+        SERVER.MAX_ACTIVE_UPLOADS = 0
+        try:
+            req = Request(
+                self.base + "/v1/uploads",
+                data=json.dumps(manifest).encode(),
+                headers={
+                    "Authorization": "Bearer " + SERVER.TOKEN,
+                    "Origin": "https://example.test",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(req, timeout=5)
+            self.assertEqual(caught.exception.code, 429)
+        finally:
+            SERVER.MAX_ACTIVE_UPLOADS = previous
+
+    def test_rejects_session_without_storage_reserve(self):
+        manifest = {"schema": 1, "files": [{
+            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+            "hash_status": "pending_server_verification",
+        }]}
+        previous = SERVER.MIN_FREE_BYTES
+        SERVER.MIN_FREE_BYTES = 2**80
+        try:
+            req = Request(
+                self.base + "/v1/uploads",
+                data=json.dumps(manifest).encode(),
+                headers={
+                    "Authorization": "Bearer " + SERVER.TOKEN,
+                    "Origin": "https://example.test",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(req, timeout=5)
+            self.assertEqual(caught.exception.code, 507)
+        finally:
+            SERVER.MIN_FREE_BYTES = previous
+
     def test_rejects_wrong_origin(self):
         req = Request(self.base + "/health", headers={
             "Authorization": "Bearer " + SERVER.TOKEN,
