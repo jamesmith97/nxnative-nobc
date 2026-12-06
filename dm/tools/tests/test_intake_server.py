@@ -17,8 +17,8 @@ os.environ["NXNATIVE_UPLOAD_DIR"] = tempfile.mkdtemp(prefix="nxnative-intake-tes
 os.environ["NXNATIVE_UPLOAD_TOKEN"] = "test-token-that-is-long-enough-for-unit-tests"
 os.environ["NXNATIVE_ALLOWED_ORIGINS"] = "https://example.test"
 SPEC = importlib.util.spec_from_file_location("nxnative_intake_server", ROOT / "services" / "intake" / "server.py")
-SERVER = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
+SERVER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SERVER)
 
 
