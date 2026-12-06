@@ -36,11 +36,10 @@ TARGETS = ('mac', 'ios')   # metallib/<target>/
 
 def _encode(data):
     """(codec, payload) for a blob: standard Zstd frame when smaller than raw, else raw bytes."""
-    codec = zstd
-    if codec is None or len(data) < ZSTD_MIN: return RAW, data
+    if zstd is None or len(data) < ZSTD_MIN: return RAW, data
     comp = getattr(_TLS, 'zstd', None)
-    if comp is None: comp = _TLS.zstd = codec.ZstdCompressor(level=ZSTD_LEVEL)
-    packed = comp.compress(data, mode=codec.ZstdCompressor.FLUSH_FRAME)
+    if comp is None: comp = _TLS.zstd = zstd.ZstdCompressor(level=ZSTD_LEVEL)
+    packed = comp.compress(data, mode=zstd.ZstdCompressor.FLUSH_FRAME)
     return (ZSTD, packed) if len(packed) < len(data) else (RAW, data)
 
 
