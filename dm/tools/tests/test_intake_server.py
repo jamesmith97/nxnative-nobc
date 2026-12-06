@@ -8,6 +8,7 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -104,7 +105,7 @@ class IntakeApiTests(unittest.TestCase):
             "Authorization": "Bearer " + SERVER.TOKEN,
             "Origin": "https://attacker.invalid",
         })
-        with self.assertRaises(Exception):
+        with self.assertRaises(HTTPError):
             urlopen(req, timeout=5)
 
 
