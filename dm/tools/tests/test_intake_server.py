@@ -129,7 +129,7 @@ class IntakeApiTests(unittest.TestCase):
             {"Content-Range": "bytes 0-" + str(len(payload) - 1) + "/" + str(len(payload))},
         )
         self.assertTrue(chunk["complete"])
-        with self.assertRaises(Exception):
+        with self.assertRaises(HTTPError):
             self.request("/v1/uploads/" + upload_id + "/finalize", b"{}", "POST",
                          {"Content-Type": "application/json"})
 
@@ -145,7 +145,7 @@ class IntakeApiTests(unittest.TestCase):
         }
         _, created = self.request("/v1/uploads", json.dumps(manifest).encode(), "POST",
                                   {"Content-Type": "application/json"})
-        with self.assertRaises(Exception):
+        with self.assertRaises(HTTPError):
             self.request("/v1/uploads/" + created["upload_id"] + "/finalize",
                          b"{}", "POST", {"Content-Type": "application/json"})
 
