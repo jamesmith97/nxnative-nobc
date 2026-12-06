@@ -12,11 +12,11 @@ enum GameMenuText: Int, CaseIterable {
 
     var english: String {
         switch self {
-        case .moreSettings: return "More settings on the start screen"
-        case .controllerLayout: return "Controller layout"
-        case .tap: return "Tap"
-        case .fixedSetting: return "Set in env.txt"
-        case .screenshot: return "Take Screenshot"
+        case .moreSettings: return "การตั้งค่าเพิ่มเติมอยู่ที่หน้าก่อนเริ่มเกม"
+        case .controllerLayout: return "รูปแบบปุ่มควบคุม"
+        case .tap: return "แตะ"
+        case .fixedSetting: return "กำหนดไว้ใน env.txt"
+        case .screenshot: return "ถ่ายภาพหน้าจอ"
         }
     }
 
@@ -72,12 +72,12 @@ private func gameMenuRow(_ m: LauncherModel, _ s: Setting) -> UIMenuElement {
     let attributes: UIMenuElement.Attributes = fixed ? .disabled : []
     func pick(_ v: String) { m.choose(s, v); _ = dm_setting_live(s.env, v) }
     if s.kind == "toggle" {
-        let a = UIAction(title: s.label, attributes: attributes, state: now == s.onValue ? .on : .off) { _ in pick(now == s.onValue ? s.offValue : s.onValue) }
+        let a = UIAction(title: dmThai(s.label), attributes: attributes, state: now == s.onValue ? .on : .off) { _ in pick(now == s.onValue ? s.offValue : s.onValue) }
         if fixed { a.subtitle = GameMenuText.fixedSetting.text }
         return a
     }
     let options = offeredOptions(s, current: now)
     let current = options.first { $0[0] == now }?[1] ?? now
-    let actions = options.map { o in UIAction(title: o[1], attributes: attributes, state: o[0] == now ? .on : .off) { _ in pick(o[0]) } }
-    return UIMenu(title: s.label, subtitle: fixed ? "\(current) · \(GameMenuText.fixedSetting.text)" : nil, options: .singleSelection, children: actions)
+    let actions = options.map { o in UIAction(title: dmThai(o[1]), attributes: attributes, state: o[0] == now ? .on : .off) { _ in pick(o[0]) } }
+    return UIMenu(title: dmThai(s.label), subtitle: fixed ? "\(current) · \(GameMenuText.fixedSetting.text)" : nil, options: .singleSelection, children: actions)
 }
