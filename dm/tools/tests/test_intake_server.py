@@ -71,6 +71,34 @@ class IntakeApiTests(unittest.TestCase):
         self.assertFalse(result["build_enabled"])
         self.assertEqual(result["files"][0]["sha256"], digest)
 
+    def test_recovers_unacknowledged_bytes_after_crash(self):
+        payload = b"recovery-test-payload"
+        manifest = {
+            "schema": 1,
+            "files": [{
+                "name": "one-piece.nsp",
+                "size_bytes": len(payload),
+                "sha256": None,
+                "hash_status": "pending_server_verification",
+            }],
+        }
+        _, created = self.request("/v1/uploads", json.dumps(manifest).encode(), "POST",
+                                  {"Content-Type": "application/json"})
+        upload_id = created["upload_id"]
+        folder = SERVER.folder_for(upload_id)
+        # Simulate a crash after writing data but before saving the acknowledged offset.
+        (folder / "file-0.part").write_bytes(b"unacknowledged-stale-bytes")
+        _, chunk = self.request(
+            "/v1/uploads/" + upload_id + "/files/0",
+            payload,
+            "PUT",
+            {"Content-Range": "bytes 0-" + str(len(payload) - 1) + "/" + str(len(payload))},
+        )
+        self.assertTrue(chunk["complete"])
+        _, result = self.request("/v1/uploads/" + upload_id + "/finalize", b"{}",
+                                 "POST", {"Content-Type": "application/json"})
+        self.assertEqual(result["files"][0]["sha256"], hashlib.sha256(payload).hexdigest())
+
     def test_rejects_wrong_origin(self):
         req = Request(self.base + "/health", headers={
             "Authorization": "Bearer " + SERVER.TOKEN,
