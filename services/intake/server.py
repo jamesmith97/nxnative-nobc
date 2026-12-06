@@ -24,6 +24,8 @@ MAX_FILE = int(os.environ.get("NXNATIVE_MAX_FILE_BYTES", str(80 * 1024**3)))
 MAX_TOTAL = int(os.environ.get("NXNATIVE_MAX_TOTAL_BYTES", str(100 * 1024**3)))
 CHUNK = int(os.environ.get("NXNATIVE_CHUNK_BYTES", str(16 * 1024**2)))
 TTL = int(os.environ.get("NXNATIVE_UPLOAD_TTL_SECONDS", str(86400)))
+MAX_ACTIVE_UPLOADS = int(os.environ.get("NXNATIVE_MAX_ACTIVE_UPLOADS", "3"))
+MIN_FREE_BYTES = int(os.environ.get("NXNATIVE_MIN_FREE_BYTES", str(2 * 1024**3)))
 ID = re.compile(r"^[a-f0-9]{32}$")
 LOCK = threading.RLock()
 
@@ -144,6 +146,23 @@ class Handler(BaseHTTPRequestHandler):
         upload_id = secrets.token_hex(16)
         folder = folder_for(upload_id)
         with LOCK:
+            active = 0
+            for existing in ROOT.iterdir():
+                if not existing.is_dir() or not ID.fullmatch(existing.name):
+                    continue
+                try:
+                    if read_state(existing).get("status") == "uploading":
+                        active += 1
+                except (OSError, ValueError, KeyError, json.JSONDecodeError):
+                    # Corrupt state is not counted as a valid active session.
+                    continue
+            if active >= MAX_ACTIVE_UPLOADS:
+                respond(self, 429, {"error": "active_upload_limit_reached"})
+                return
+            free_bytes = shutil.disk_usage(ROOT).free
+            if manifest["total_bytes"] + MIN_FREE_BYTES > free_bytes:
+                respond(self, 507, {"error": "insufficient_storage_reserve"})
+                return
             folder.mkdir(mode=0o700)
             save_state(folder, {
                 "schema": 1, "upload_id": upload_id, "created_at": time.time(),
