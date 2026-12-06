@@ -80,5 +80,46 @@ class IntakeApiTests(unittest.TestCase):
             urlopen(req, timeout=5)
 
 
+    def test_rejects_hash_mismatch_at_finalize(self):
+        payload = b"tampered-game-data"
+        manifest = {
+            "schema": 1,
+            "files": [{
+                "name": "one-piece.nsp",
+                "size_bytes": len(payload),
+                "sha256": "0" * 64,
+            }],
+        }
+        _, created = self.request("/v1/uploads", json.dumps(manifest).encode(), "POST",
+                                  {"Content-Type": "application/json"})
+        upload_id = created["upload_id"]
+        _, chunk = self.request(
+            "/v1/uploads/" + upload_id + "/files/0",
+            payload,
+            "PUT",
+            {"Content-Range": "bytes 0-" + str(len(payload) - 1) + "/" + str(len(payload))},
+        )
+        self.assertTrue(chunk["complete"])
+        with self.assertRaises(Exception):
+            self.request("/v1/uploads/" + upload_id + "/finalize", b"{}", "POST",
+                         {"Content-Type": "application/json"})
+
+    def test_rejects_finalize_before_all_files_arrive(self):
+        manifest = {
+            "schema": 1,
+            "files": [{
+                "name": "one-piece.nsp",
+                "size_bytes": 64,
+                "sha256": None,
+                "hash_status": "pending_server_verification",
+            }],
+        }
+        _, created = self.request("/v1/uploads", json.dumps(manifest).encode(), "POST",
+                                  {"Content-Type": "application/json"})
+        with self.assertRaises(Exception):
+            self.request("/v1/uploads/" + created["upload_id"] + "/finalize",
+                         b"{}", "POST", {"Content-Type": "application/json"})
+
+
 if __name__ == "__main__":
     unittest.main()
