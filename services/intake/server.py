@@ -190,7 +190,17 @@ class Handler(BaseHTTPRequestHandler):
                 progress = state["files"][index]
                 if progress["complete"] or start != progress["received"] or total != item["size_bytes"] or end >= total:
                     raise ValueError("Content-Range does not match expected offset and size")
-                with (folder / ("file-" + str(index) + ".part")).open("ab") as output, temp.open("rb") as source:
+                part = folder / ("file-" + str(index) + ".part")
+                # Recover safely if the process crashed after appending bytes but
+                # before atomically saving state.json: only acknowledged bytes count.
+                actual_size = part.stat().st_size if part.exists() else 0
+                acknowledged = progress["received"]
+                if actual_size < acknowledged:
+                    raise ValueError("stored file is shorter than acknowledged offset")
+                if actual_size > acknowledged:
+                    with part.open("r+b") as recovery:
+                        recovery.truncate(acknowledged)
+                with part.open("ab") as output, temp.open("rb") as source:
                     shutil.copyfileobj(source, output, 1024 * 1024)
                 progress["received"] += count
                 progress["complete"] = progress["received"] == item["size_bytes"]
@@ -249,6 +259,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    if os.environ.get("NXNATIVE_CLEANUP_ONLY") == "1":
+        print(json.dumps({"removed_expired_uploads": cleanup_expired()}))
+        return
     if not TOKEN or len(TOKEN) < 32:
         raise SystemExit("Set NXNATIVE_UPLOAD_TOKEN to a random secret of at least 32 characters")
     if not ORIGINS:
