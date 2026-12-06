@@ -105,8 +105,8 @@ class IntakeApiTests(unittest.TestCase):
             "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
             "hash_status": "pending_server_verification",
         }]}
-        previous = SERVER.MAX_ACTIVE_UPLOADS
-        SERVER.MAX_ACTIVE_UPLOADS = 0
+        previous = getattr(SERVER, "MAX_ACTIVE_UPLOADS")
+        setattr(SERVER, "MAX_ACTIVE_UPLOADS", 0)
         try:
             req = Request(
                 self.base + "/v1/uploads",
@@ -122,15 +122,15 @@ class IntakeApiTests(unittest.TestCase):
                 urlopen(req, timeout=5)
             self.assertEqual(caught.exception.code, 429)
         finally:
-            SERVER.MAX_ACTIVE_UPLOADS = previous
+            setattr(SERVER, "MAX_ACTIVE_UPLOADS", previous)
 
     def test_rejects_session_without_storage_reserve(self):
         manifest = {"schema": 1, "files": [{
             "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
             "hash_status": "pending_server_verification",
         }]}
-        previous = SERVER.MIN_FREE_BYTES
-        SERVER.MIN_FREE_BYTES = 2**80
+        previous = getattr(SERVER, "MIN_FREE_BYTES")
+        setattr(SERVER, "MIN_FREE_BYTES", 2**80)
         try:
             req = Request(
                 self.base + "/v1/uploads",
@@ -146,7 +146,7 @@ class IntakeApiTests(unittest.TestCase):
                 urlopen(req, timeout=5)
             self.assertEqual(caught.exception.code, 507)
         finally:
-            SERVER.MIN_FREE_BYTES = previous
+            setattr(SERVER, "MIN_FREE_BYTES", previous)
 
     def test_rejects_wrong_origin(self):
         req = Request(self.base + "/health", headers={
