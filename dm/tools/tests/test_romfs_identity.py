@@ -117,5 +117,39 @@ class Identity(unittest.TestCase):
             self.assertEqual(check(t / 'absent.id', self.wanted)[0], NONE)   # a build without an identity takes any image
 
 
+    def test_romfs_source_rejects_symlinks(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / 'root'; root.mkdir()
+            outside = Path(t) / 'outside'; outside.write_text('not part of RomFS')
+            (root / 'file-link').symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                image.entries(root)
+            (root / 'file-link').unlink()
+            (root / 'dir-link').symlink_to(Path(t), target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                image.entries(root)
+            root_link = Path(t) / 'root-link'
+            root_link.symlink_to(root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                image.entries(root_link)
+
+    def test_failed_romfs_write_preserves_previous_image_and_cleans_part_files(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / 'root'; root.mkdir()
+            (root / 'file').write_bytes(b'original')
+            dst = Path(t) / 'romfs.img'
+            image.pack(root, dst)
+            before = dst.read_bytes()
+            (root / 'file').write_bytes(b'changed')
+            with mock.patch.object(image, 'copy_file', side_effect=OSError('simulated write failure')):
+                with self.assertRaisesRegex(OSError, 'simulated write failure'):
+                    image.pack(root, dst)
+            self.assertEqual(dst.read_bytes(), before)
+            self.assertFalse(Path(str(dst) + '.part').exists())
+            self.assertFalse(Path(str(dst) + '.inputs.json.part').exists())
+            self.assertTrue(Path(str(dst) + '.inputs.json').is_file())
+
+
 if __name__ == '__main__':
     unittest.main()
