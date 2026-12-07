@@ -114,6 +114,15 @@ def validate_source_tree(src):
             raise Error(f'{path}: control source files must not be symlinks')
 
 
+def validate_dlc_tree(src):
+    """Reject symlinks anywhere in a DLC RomFS before the image packer traverses it."""
+    if src.is_symlink() or not src.is_dir():
+        raise Error(f'{src}: DLC RomFS must be a real directory')
+    for path in src.rglob('*'):
+        if path.is_symlink():
+            raise Error(f'{path}: DLC RomFS entries must not be symlinks')
+
+
 def identities(dump, app, vers):
     """(application owner ID, add-on content base ID) from the dump's selected control metadata (newest update, then base),
     falling back to owner = app & ~0xFFF and aoc_base = owner + 0x1000 (matching pack_nup.py)."""
@@ -169,6 +178,7 @@ def scan(dump):
             raise Error(f'{direct}: DLC RomFS must be a real directory')
         roms = nested or ([direct] if direct.is_dir() else [])
         if len(roms) != 1: raise Error(f'{d}: expected one <n>/romfs folder, found {len(roms)}')
+        validate_dlc_tree(roms[0])
         dlc[tid] = roms[0]
     return app, vers, dlc
 
