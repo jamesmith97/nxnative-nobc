@@ -1309,6 +1309,16 @@ class ExternalDlc(Base):
         with self.assertRaisesRegex(nsp.BuildError, r'must be a real directory'):
             nsp.stage_external_dlc(self.work, self.source)
 
+    def test_dangling_image_symlink_is_rejected(self):
+        link = self.source / '2.img'
+        try:
+            link.symlink_to(self.dir / 'missing.img')
+        except (OSError, NotImplementedError):
+            self.skipTest('symlinks are unavailable')
+        with self.assertRaisesRegex(nsp.BuildError, r'image must not be a symlink'):
+            nsp.stage_external_dlc(self.work, self.source)
+        self.assertFalse((self.work / 'external-dlc.partial').exists())
+
     def test_invalid_index_is_rejected(self):
         img = self.image('2001.img', b'dlc')
         with self.assertRaisesRegex(nsp.BuildError, r'indices 1 to 2000: .*2001\.img'):
