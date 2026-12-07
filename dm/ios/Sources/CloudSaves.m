@@ -37,7 +37,7 @@ NSString *dm_cloud_saves_path(BOOL *stale) {
         close_scope();
         // A re-signed build gets a bookmark the system will not resolve for it. Keep the data, the
         // player may install the same signature again, and let the launcher ask for a new pick.
-        fprintf(stderr, "boot: ไม่สามารถเปิดบุ๊กมาร์กโฟลเดอร์เซฟบนคลาวด์ที่เลือกได้ (%s)\n", error.localizedDescription.UTF8String ?: "no reason given");
+        fprintf(stderr, "boot: ไม่สามารถเปิดบุ๊กมาร์กโฟลเดอร์เซฟบนคลาวด์ที่เลือกได้ (%s)\n", error.localizedDescription.UTF8String ?: "ไม่ทราบสาเหตุ");
         if (stale) *stale = YES;
         return nil;
     }
@@ -67,7 +67,7 @@ BOOL dm_store_cloud_saves(NSURL *url) {
     if (!bookmark || !back) {
         // A bookmark that cannot come back is not saved as if it were good.
         fprintf(stderr, "[RED] ไม่สามารถบันทึกบุ๊กมาร์กของ %s: %s\n", url.path.UTF8String ?: "?",
-                error.localizedDescription.UTF8String ?: (bookmark ? "the bookmark does not resolve again" : "no bookmark data"));
+                error.localizedDescription.UTF8String ?: (bookmark ? "บุ๊กมาร์กไม่สามารถเปิดได้อีกครั้ง" : "ไม่มีข้อมูลบุ๊กมาร์ก"));
         return NO;
     }
     [NSUserDefaults.standardUserDefaults setObject:bookmark forKey:kCloudSaves];
