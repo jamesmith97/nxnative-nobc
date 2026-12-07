@@ -522,27 +522,27 @@ struct PrewarmManifestSetting: View {
         if PrewarmManifestUpdate.available {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Button(PrewarmManifestUpdate.label) {
+                    Button(dmThai(PrewarmManifestUpdate.label)) {
                         updating = true
-                        status = "Checking GitHub…"
+                        status = dmThai("Checking GitHub…")
                         PrewarmManifestUpdate.update { result in
                             updating = false
                             switch result {
                             case .updated(let n):
-                                status = "Updated (\(n.formatted()) pipelines). New pipelines prepare on next launch."
+                                status = dmThai("Updated (\(n.formatted()) pipelines). New pipelines prepare on next launch.")
                             case .upToDate(let n):
-                                status = n > 0 ? "Already up to date (\(n.formatted()) pipelines)." : "Already up to date."
+                                status = dmThai(n > 0 ? "Already up to date (\(n.formatted()) pipelines)." : "Already up to date.")
                             case .notFound:
-                                status = "No online prewarm list for this game yet."
+                                status = dmThai("No online prewarm list for this game yet.")
                             case .failed(let message):
-                                status = "Update failed: \(message)"
+                                status = dmThai("Update failed: \(message)")
                             }
                         }
                     }
                     .disabled(updating)
                     if updating { ProgressView().controlSize(.small) }
                 }
-                Text(status).font(.caption).foregroundStyle(.secondary)
+                Text(dmThai(status)).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
