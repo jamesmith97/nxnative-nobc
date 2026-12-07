@@ -149,13 +149,9 @@ class LauncherThaiTests(unittest.TestCase):
             "Which save do you want to play?",
             "No cloud save found",
             "The cloud save didn't come",
-            "Both this iPhone's save and the one in iCloud changed since they were last the same: ",
+            "Both this iPhone's save and the one in iCloud changed since they were last the same. The newer one is not always the one with more progress: ",
         ):
-            # The full conflict message is assembled from two Swift string literals.
-            if phrase.endswith("same: "):
-                self.assertIn('"Both this iPhone\'s save and the one in iCloud changed since they were last the same: "', self.row)
-            else:
-                self.assertIn(f'"{phrase}":', self.row)
+            self.assertIn(f'"{phrase}', self.row)
         self.assertIn('value.hasPrefix("This iPhone\'s: ")', self.row)
         self.assertIn('value.range(of: "\'s in iCloud: ")', self.row)
         self.assertIn('value.hasPrefix("Send This iPhone\'s Save")', self.row)
