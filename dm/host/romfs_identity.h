@@ -60,8 +60,8 @@ static int romfs_id_parse(const char *text, romfs_id *out) {
     memset(out, 0, sizeof *out);
     if (strncmp(text, "DMROMFSID1 ", 11)) return 0;
     unsigned have = 0; const char *p = text + 11;
-    while (*p && *p != '\\n') {
-        const char *e = p; while (*e && *e != ' ' && *e != '\\n') e++;
+    while (*p && *p != '\n') {
+        const char *e = p; while (*e && *e != ' ' && *e != '\n') e++;
         const char *eq = memchr(p, '=', (size_t)(e - p));
         if (!eq || eq == p || eq + 1 == e) return 0;
         size_t kn = (size_t)(eq - p), vn = (size_t)(e - eq - 1);
@@ -94,8 +94,8 @@ static int romfs_id_parse(const char *text, romfs_id *out) {
         if (have & bit) return 0;
         have |= bit;
         p = e;
-        if (*p == ' ') { p++; if (!*p || *p == ' ' || *p == '\\n') return 0; }
-        else if (*p && *p != '\\n') return 0;
+        if (*p == ' ') { p++; if (!*p || *p == ' ' || *p == '\n') return 0; }
+        else if (*p && *p != '\n') return 0;
     }
     return have == 31u;
 }
