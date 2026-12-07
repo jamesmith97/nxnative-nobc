@@ -223,10 +223,10 @@ def identity(img, title='', version='', build=''):
 
 
 def parse_identity(text):   # strict parser shared with the C startup reader; size is an int
-    if not isinstance(text, str) or not text or '\\r' in text or '\\0' in text:
+    if not isinstance(text, str) or not text or '\r' in text or '\\0' in text:
         raise ValueError('invalid identity line')
-    line = text[:-1] if text.endswith('\\n') else text
-    if not line or '\\n' in line or line != line.strip() or '\\t' in line:
+    line = text[:-1] if text.endswith('\n') else text
+    if not line or '\n' in line or line != line.strip() or '\\t' in line:
         raise ValueError('invalid identity line')
     parts = line.split(' ')
     if len(parts) != 6 or parts[0] != ID_MAGIC or any(not p for p in parts):
