@@ -25,8 +25,11 @@ static id<MTLTexture> new_astc(void) {
 }
 static void wait_uploads(void) { for (int i = 0; i < 2000 && atomic_load(&g_up_pending); i++) usleep(1000); }
 static void read_back(id<MTLTexture> t, uint8_t out[64]) {   // 2x2 ASTC blocks = 64 bytes
-    id<MTLBuffer> dst = [g_dev newBufferWithLength:64 options:MTLResourceStorageModeShared]; res_add(dst);
+    id<MTLBuffer> dst = [g_dev newBufferWithLength:64 options:MTLResourceStorageModeShared];
+    if (!dst) { failed++; printf("  ✗ readback buffer allocation failed\n"); return; }
+    res_add(dst);
     id read = blit();
+    if (!read) { failed++; printf("  ✗ readback blit encoder unavailable\n"); return; }
     [read copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:dst destinationOffset:0 destinationBytesPerRow:32 destinationBytesPerImage:64];
     enc_b_end(g_blit); g_blit = nil;
     mtl_sub_commit(); mtl_drain();
