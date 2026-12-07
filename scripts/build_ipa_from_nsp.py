@@ -1872,7 +1872,11 @@ def extract_aoc(nx, keys, repo, work, app, fam, logs):
         if tid not in best or k > best[tid][0]: best[tid] = (k, p)
     PROG.stage('extract DLC')
     kf = work / 'aoc.key'
-    key = extraction_key(repo, 'dlc', [p for _, (_, p) in sorted(best.items())], sorted(best))
+    packages = [p for _, (_, p) in sorted(best.items())]
+    # DLC packages have no registered build row to pin their contents. Hash their bytes as well as their metadata:
+    # equal names, sizes and mtimes must not let a different DLC package reuse an older extraction. This is one
+    # sequential read of the selected DLC inputs per build; extraction itself reads them again only on a cache miss.
+    key = extraction_key(repo, 'dlc', packages, sorted(best), ('package-content-sha256', fingerprint(('files', packages))))
     base = app & ~0xFFF   # a program (--program N, or one a launcher's build packs) is app + N: its DLC are numbered from the application, as the game asks for them
     if base != app: key = fingerprint(key, 'indices from the application')   # a program's aoc/ numbered from its own title ID before is made again
     if dst.is_dir() and (note := reused(kf, fingerprint(key, ('stat', dst)))) is not None:
