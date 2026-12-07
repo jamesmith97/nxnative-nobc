@@ -185,7 +185,7 @@ class Scan(Base):
             real.rename(moved)
             try:
                 real.symlink_to(outside / component, target_is_directory=True)
-                with self.assertRaisesRegex(pack_dump.Error, f'{component} must be a real directory'):
+                with self.assertRaisesRegex(pack_dump.Error, f'{component} must not be a symlink'):
                     pack_dump.scan(self.dump)
             finally:
                 real.unlink(missing_ok=True)
