@@ -562,6 +562,7 @@ class DlcExtractionCache(unittest.TestCase):
                 self.assertEqual(first, work / 'aoc')
                 self.assertEqual(len(calls), 1)
                 self.assertIn('marker', romfs_image.read_index(first / '1.img'))
+                first_image = (first / '1.img').read_bytes()
 
                 # Deliberately preserve every metadata field the previous DLC key used.
                 package.write_bytes(b'BBBB')
@@ -572,7 +573,7 @@ class DlcExtractionCache(unittest.TestCase):
                 second = nsp.extract_aoc('nx', 'keys', REPO, work, app, fam, work)
                 self.assertEqual(second, work / 'aoc')
                 self.assertEqual(len(calls), 2)
-                self.assertEqual((second / '1.img').read_bytes() != b'', True)
+                self.assertNotEqual((second / '1.img').read_bytes(), first_image)
 
 
 class Stop(Exception): pass
