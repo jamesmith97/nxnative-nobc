@@ -28,6 +28,7 @@ MAX_ACTIVE_UPLOADS = int(os.environ.get("NXNATIVE_MAX_ACTIVE_UPLOADS", "3"))
 MIN_FREE_BYTES = int(os.environ.get("NXNATIVE_MIN_FREE_BYTES", str(2 * 1024**3)))
 ID = re.compile(r"^[a-f0-9]{32}$")
 LOCK = threading.RLock()
+ACTIVE_WRITES: set[str] = set()
 
 
 def respond(h: BaseHTTPRequestHandler, status: int, data: dict[str, Any]) -> None:
@@ -77,6 +78,8 @@ def cleanup_expired(now: float | None = None) -> int:
         for folder in ROOT.iterdir():
             if folder.is_dir() and ID.fullmatch(folder.name):
                 try:
+                    if folder.name in ACTIVE_WRITES:
+                        continue
                     state = read_state(folder)
                     if now - state.get("updated_at", state["created_at"]) > TTL:
                         shutil.rmtree(folder)
@@ -208,13 +211,24 @@ class Handler(BaseHTTPRequestHandler):
             respond(self, 404, {"error": "not_found"})
             return
         upload_id, raw_index = match.groups()
+        write_registered = False
+        temp: Path | None = None
         try:
+            # Protect an in-flight chunk from expiry cleanup while its body is
+            # streamed outside LOCK. The service is intentionally single-process.
+            with LOCK:
+                folder = folder_for(upload_id)
+                state = read_state(folder)
+                if state["status"] != "uploading":
+                    raise ValueError("upload is not writable")
+                ACTIVE_WRITES.add(upload_id)
+                write_registered = True
             start, end, total = self.parse_range()
             count = end - start + 1
             if count <= 0 or count > CHUNK or int(self.headers.get("Content-Length", "-1")) != count:
                 raise ValueError("invalid chunk length")
             # Receive into a temporary chunk first; incomplete requests never advance the offset.
-            temp = folder_for(upload_id) / ("chunk-" + secrets.token_hex(8) + ".tmp")
+            temp = folder / ("chunk-" + secrets.token_hex(8) + ".tmp")
             remaining = count
             with temp.open("xb") as output:
                 while remaining:
@@ -251,11 +265,16 @@ class Handler(BaseHTTPRequestHandler):
             temp.unlink(missing_ok=True)
             respond(self, 200, {"received_bytes": progress["received"], "complete": progress["complete"]})
         except (OSError, ValueError, KeyError, IndexError, json.JSONDecodeError) as exc:
-            try:
-                temp.unlink(missing_ok=True)
-            except (UnboundLocalError, OSError):
-                pass
+            if temp is not None:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    pass
             respond(self, 400, {"error": "chunk_rejected", "detail": str(exc)})
+        finally:
+            if write_registered:
+                with LOCK:
+                    ACTIVE_WRITES.discard(upload_id)
 
     def parse_range(self) -> tuple[int, int, int]:
         match = re.fullmatch(r"bytes ([0-9]+)-([0-9]+)/([0-9]+)", self.headers.get("Content-Range", ""))
