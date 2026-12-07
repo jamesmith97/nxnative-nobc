@@ -50,7 +50,7 @@ int main(void) {
             const uint32_t off_in = 48, pitch_in = nbx * bb + 16, off_out = 64, pitch_out = nbx * 16 + 32;   // pitched and offset on both sides
             size_t in_size = off_in + (size_t)pitch_in * nby + 32, out_size = off_out + (size_t)pitch_out * nby + 32;
             uint8_t *in = calloc(1, in_size), *out_ref = malloc(out_size);
-            if (!in || !out_ref) { printf("out of memory\\n"); free(in); free(out_ref); return 1; }
+            if (!in || !out_ref) { printf("out of memory\n"); free(in); free(out_ref); return 1; }
             memset(out_ref, 0xCD, out_size);
             memset(in, 0xEE, in_size);
             long layouts[5] = {0}, swapped = 0, swap_by[5] = {0};
