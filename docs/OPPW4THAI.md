@@ -119,3 +119,13 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Resolved the DLC extraction cache identity gap: `extract_aoc()` now includes a SHA-256 fingerprint of every selected DLC package's bytes, in addition to the extractor source identity, package metadata and DLC selection. This prevents two different package byte streams with the same name, size and modification time from reusing one another's extracted image.
 - The content fingerprint is a sequential read of selected DLC inputs on each build, including cache-hit builds. This is an intentional correctness/performance trade-off; a future optimization must preserve byte-level identity rather than reverting to metadata-only checks.
 - Added a regression test that changes a DLC package's bytes while deliberately preserving its name, size and modification time, and asserts that extraction runs again. Added a dedicated GitHub Actions workflow for this test. CI has not yet reported a run, so the regression is implemented but not yet verified by GitHub.
+
+### DLC cache identity implementation batch (2026-12-08)
+
+- Changed `scripts/build_ipa_from_nsp.py` so `extract_aoc()` includes a SHA-256 content fingerprint for every selected DLC package in its reuse key. This closes the equal-name/equal-size/equal-mtime collision found in source review.
+- Added `DlcExtractionCache.test_same_size_and_mtime_but_different_dlc_bytes_are_not_reused` to `dm/tools/tests/test_nsp_dump.py`. It deliberately rewrites the package bytes while restoring the exact original size and modification time, then checks that extraction runs again and publishes a different image.
+- Added `.github/workflows/dlc-cache-regression.yml`, using the repository's pinned Python test dependencies plus `zbic`.
+- Relevant commits: `5f527bc` (DLC content fingerprint), `73a0388` (cache regression test), `40f56cf` (workflow), `1e35b1c` (pinned dependencies), `35d4334` (assert changed output image).
+- GitHub's workflow-run and combined-status queries currently return no runs/statuses for the inspected push and pull-request events. The implementation and tests are committed, but the test result is **pending CI**, not passed.
+- PR #1 remains open and Draft. No source package or reference IPA was available for the ONE PIECE Japan survey; no title ID, package relationship, build, signing, installation or merge is asserted.
+
