@@ -61,6 +61,18 @@ class LauncherThaiTests(unittest.TestCase):
     def test_runtime_game_menu_payload_is_translated(self):
         self.assertIn("text.isEmpty ? label.english : dmThai(text)", self.menu)
 
+    def test_prewarm_manifest_update_status_is_localized(self):
+        prewarm = (IOS / "PrewarmUpload.swift").read_text()
+        self.assertIn("Button(dmThai(PrewarmManifestUpdate.label))", prewarm)
+        self.assertIn('Text(dmThai(status))', prewarm)
+        self.assertIn('status = dmThai("Checking GitHub…")', prewarm)
+        self.assertIn('status = dmThai("Updated (\\(n.formatted()) pipelines). New pipelines prepare on next launch.")', prewarm)
+        self.assertIn('status = dmThai(n > 0 ? "Already up to date (\\(n.formatted()) pipelines)." : "Already up to date.")', prewarm)
+        self.assertIn('"Checking GitHub…":"กำลังตรวจสอบ GitHub…"', self.row)
+        self.assertIn('"No online prewarm list for this game yet.":"ยังไม่มีรายการเตรียม Shader ออนไลน์สำหรับเกมนี้"', self.row)
+        self.assertIn('value.hasPrefix("Updated ("), value.hasSuffix(" pipelines). New pipelines prepare on next launch.")', self.row)
+        self.assertIn('value.hasPrefix("Already up to date ("), value.hasSuffix(" pipelines).")', self.row)
+
     def test_cloud_save_footer_localizes_dynamic_notes(self):
         launcher = (IOS / "Launcher.swift").read_text()
         self.assertIn("Text(dmThai(note.isEmpty", launcher)
