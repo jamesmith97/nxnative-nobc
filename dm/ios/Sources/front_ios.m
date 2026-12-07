@@ -573,7 +573,7 @@ int front_user_select(const front_user *users, int count, int allow_create, int 
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"เลือกผู้เล่น" message:@"เลือกผู้เล่น แต่ละผู้ใช้จะมีข้อมูลความคืบหน้าแยกจากกัน" preferredStyle:UIAlertControllerStyleAlert];
         for (int i = 0; i < count; i++) {
             int slot = users[i].slot;
-            NSString *title = [NSString stringWithFormat:@"%s (user %d)%s", users[i].nickname, slot + 1, users[i].open ? " - in use" : ""];
+            NSString *title = [NSString stringWithFormat:@"%s (ผู้ใช้ %d)%s", users[i].nickname, slot + 1, users[i].open ? " - กำลังใช้งาน" : ""];
             [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
                 (void)a; result = slot; dispatch_semaphore_signal(done);
             }]];
