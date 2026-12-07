@@ -178,6 +178,25 @@ class IntakeApiTests(unittest.TestCase):
             urlopen(req, timeout=5)
         self.assertEqual(caught.exception.code, 403)
 
+    def test_rejects_disallowed_preflight_method(self):
+        req = Request(self.base + "/v1/uploads", headers={
+            "Origin": "https://example.test",
+            "Access-Control-Request-Method": "DELETE",
+        }, method="OPTIONS")
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(req, timeout=5)
+        self.assertEqual(caught.exception.code, 403)
+
+    def test_rejects_disallowed_preflight_header(self):
+        req = Request(self.base + "/v1/uploads", headers={
+            "Origin": "https://example.test",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "Authorization, X-Unexpected-Header",
+        }, method="OPTIONS")
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(req, timeout=5)
+        self.assertEqual(caught.exception.code, 403)
+
 
     def test_rejects_hash_mismatch_at_finalize(self):
         payload = b"tampered-game-data"
