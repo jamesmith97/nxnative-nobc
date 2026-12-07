@@ -546,7 +546,7 @@ void front_program_handoff(int index, const char *name) {   // front.h; on the g
         LOG("front end: program %d starts at the next start of the app (notifications not allowed)", index);
         usleep(3000 * 1000); return;
     }
-    handoff_notice([NSString stringWithFormat:@"Starting %@\u2026", nm]);
+    handoff_notice([NSString stringWithFormat:@"กำลังเริ่ม %@\u2026", nm]);
     usleep(1500 * 1000);
     UNMutableNotificationContent *c = [UNMutableNotificationContent new]; c.body = [NSString stringWithFormat:@"แตะเพื่อเริ่ม %@", nm];
     UNNotificationRequest *r = [UNNotificationRequest requestWithIdentifier:@"dm.program" content:c trigger:[UNTimeIntervalNotificationTrigger triggerWithTimeInterval:1.0 repeats:NO]];
