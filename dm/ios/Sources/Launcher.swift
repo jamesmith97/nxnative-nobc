@@ -89,17 +89,17 @@ private struct LauncherView: View {
                 cloudNote = "That folder could not be opened — try a different one."
             }
         }
-        .confirmationDialog(SaveSyncReport.chooseTitle, isPresented: isAsking(.choose), titleVisibility: .visible, presenting: report) { r in
+        .confirmationDialog(dmThai(SaveSyncReport.chooseTitle), isPresented: isAsking(.choose), titleVisibility: .visible, presenting: report) { r in
             Button(dmThai(r.localLabel(here: "iPhone"))) { go(r.localChoice) }
             Button(dmThai(r.cloudLabel)) { go(r.cloudChoice) }
             Button("ยกเลิก", role: .cancel) {}
         } message: { r in Text(dmThai(r.chooseMessage(here: "iPhone"))) }
-        .confirmationDialog(SaveSyncReport.unreadableTitle, isPresented: isAsking(.unreadable), titleVisibility: .visible, presenting: report) { r in
+        .confirmationDialog(dmThai(SaveSyncReport.unreadableTitle), isPresented: isAsking(.unreadable), titleVisibility: .visible, presenting: report) { r in
             Button("ใช้ข้อมูลบันทึกใน iPhone เครื่องนี้") { go("offline") }   // the mount does not wait for the cloud again
             Button("ลองอีกครั้ง") { DispatchQueue.main.async { start() } }
             Button("ยกเลิก", role: .cancel) {}
         } message: { r in Text(dmThai(r.unreadableMessage(here: "iPhone"))) }
-        .confirmationDialog(SaveSyncReport.missingTitle, isPresented: isAsking(.missing), titleVisibility: .visible, presenting: report) { r in
+        .confirmationDialog(dmThai(SaveSyncReport.missingTitle), isPresented: isAsking(.missing), titleVisibility: .visible, presenting: report) { r in
             Button("ลองอีกครั้ง") { DispatchQueue.main.async { start() } }
             Button("เล่นโดยไม่ส่งข้อมูล") { go("offline") }   // this iPhone's save, not sent: the next start compares again
             Button(dmThai(r.sendLabel(here: "iPhone")), role: .destructive) { go(r.localChoice) }   // local:none
@@ -136,7 +136,7 @@ private struct LauncherView: View {
                     .clipShape(RoundedRectangle(cornerRadius: size * 22 / 96))
                     .accessibilityHidden(true)
             }
-            Text((info("CFBundleDisplayName") as? String) ?? "Game")
+            Text(dmThai((info("CFBundleDisplayName") as? String) ?? "Game"))
                 .font(.title.weight(.bold)).multilineTextAlignment(.center)
             Text("Version \((info("CFBundleShortVersionString") as? String) ?? "")")
                 .font(.callout).foregroundStyle(.secondary)
