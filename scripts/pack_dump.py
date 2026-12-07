@@ -61,9 +61,19 @@ def is_version(src):   # base/ or updates/<version>/ with its code and its RomFS
     return has_code(src) and (src / 'romfs').is_dir()
 
 
-def updates(folder):   # {version: updates/<version>/}
+def updates(folder):   # {version: updates/<version>/}; numeric folder names must be canonical, unique positive decimal versions
     u = folder / 'updates'
-    return {int(p.name): p for p in u.iterdir() if p.is_dir() and p.name.isdigit()} if u.is_dir() else {}
+    if not u.is_dir(): return {}
+    out = {}
+    for p in sorted(u.iterdir()):
+        if not p.is_dir() or not p.name.isdigit(): continue
+        version = int(p.name)
+        if version <= 0 or str(version) != p.name:
+            raise Error(f'{p}: update folder must use its canonical positive decimal version')
+        if version in out:
+            raise Error(f'{p}: duplicate update version {version} (also {out[version]})')
+        out[version] = p
+    return out
 
 
 def base_of(folder):   # the base game's folder: base/, or the folder itself when it holds the version directly; None when it has neither
