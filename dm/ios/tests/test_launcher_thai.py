@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+ROOT = REPO
 IOS = REPO / "dm/ios/Sources"
 
 
@@ -12,6 +13,10 @@ class LauncherThaiTests(unittest.TestCase):
         cls.row = (IOS / "LauncherRow.swift").read_text()
         cls.prewarm = (IOS / "PrewarmUpload.swift").read_text()
         cls.menu = (IOS / "GameMenu.swift").read_text()
+        cls.main = (IOS / "main.m").read_text()
+        cls.cloud = (IOS / "CloudSaves.m").read_text()
+        cls.gamepad = (IOS / "DmGamepad.m").read_text()
+        cls.launcher_row = (IOS / "LauncherRow.swift").read_text()
 
     def test_pre_warm_labels_have_thai_mappings(self):
         required = (
@@ -275,6 +280,39 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertNotIn("There is no game file image", identity)
         self.assertNotIn("The game file image on this device", identity)
         self.assertNotIn("On the Mac run:", identity)
+
+
+    def test_boot_variant_error_is_thai(self):
+        self.assertIn("ข้อมูลชุดเกมของแอปนี้ไม่ครบ (ขาดการตั้งค่าหรือไฟล์เกม) โปรดสร้างแอปใหม่", self.main)
+        self.assertNotIn("This app's game variant is missing its settings or game data. Rebuild the app.", self.main)
+
+    def test_cloud_save_diagnostics_are_thai_and_keep_dynamic_paths(self):
+        required = (
+            "ไม่สามารถเปิดบุ๊กมาร์กโฟลเดอร์เซฟบนคลาวด์ที่เลือกได้ (%s)",
+            "ไม่สามารถเข้าถึงโฟลเดอร์เซฟบนคลาวด์ที่เลือกได้ (%s)",
+            "ไม่สามารถบันทึกบุ๊กมาร์กของ %s: %s",
+            "ตั้งค่าโฟลเดอร์เซฟบนคลาวด์เป็น %s",
+            "ต้องเลือกโฟลเดอร์เซฟบนคลาวด์อีกครั้ง; ปิดการซิงก์เซฟบนคลาวด์แล้ว",
+            "ซิงก์เซฟผ่าน %s",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.cloud)
+        for phrase in (
+            "the picked cloud-save folder bookmark does not resolve",
+            "could not open access to the picked cloud-save folder",
+            "could not bookmark",
+            "cloud-save folder set to",
+            "the cloud-save folder needs to be chosen again",
+            "cloud saves through",
+        ):
+            self.assertNotIn(phrase, self.cloud)
+
+    def test_launcher_accessibility_labels_are_thai_localized(self):
+        self.assertIn('_menu.accessibilityLabel = @"เมนู";', self.gamepad)
+        self.assertNotIn('_menu.accessibilityLabel = @"Menu";', self.gamepad)
+        self.assertIn(".accessibilityLabel(dmThai(s.label))", self.launcher_row)
+        self.assertIn(".accessibilityValue(label)", self.launcher_row)
 
 if __name__ == "__main__":
     unittest.main()
