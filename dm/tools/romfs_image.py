@@ -222,12 +222,31 @@ def identity(img, title='', version='', build=''):
     return f'{ID_MAGIC} title={_clean(title)} version={_clean(version)} build={_clean(build)} size={size} index={h:016x}'
 
 
-def parse_identity(text):   # {field: value} of an identity line; size is an int
-    parts = text.split()
-    if not parts or parts[0] != ID_MAGIC: raise ValueError('not an identity line')
-    d = dict(p.split('=', 1) for p in parts[1:] if '=' in p)
-    if 'size' not in d or 'index' not in d: raise ValueError('identity line without size or index')
-    d['size'] = int(d['size']); return d
+def parse_identity(text):   # strict parser shared with the C startup reader; size is an int
+    if not isinstance(text, str) or not text or '\\r' in text or '\\0' in text:
+        raise ValueError('invalid identity line')
+    line = text[:-1] if text.endswith('\\n') else text
+    if not line or '\\n' in line or line != line.strip() or '\\t' in line:
+        raise ValueError('invalid identity line')
+    parts = line.split(' ')
+    if len(parts) != 6 or parts[0] != ID_MAGIC or any(not p for p in parts):
+        raise ValueError('invalid identity fields')
+    d = {}
+    for part in parts[1:]:
+        if part.count('=') != 1:
+            raise ValueError('invalid identity field')
+        key, value = part.split('=', 1)
+        if key not in {'title', 'version', 'build', 'size', 'index'} or key in d or not value:
+            raise ValueError('unknown, duplicate or empty identity field')
+        d[key] = value
+    if set(d) != {'title', 'version', 'build', 'size', 'index'}:
+        raise ValueError('identity line is missing required fields')
+    if not d['size'].isascii() or not d['size'].isdecimal() or int(d['size']) <= 0:
+        raise ValueError('invalid identity size')
+    if len(d['index']) != 16 or any(c not in '0123456789abcdef' for c in d['index']):
+        raise ValueError('invalid identity index')
+    d['size'] = int(d['size'])
+    return d
 
 
 def same_identity(a, b):   # two lines name the same image when size and index agree (title, version and build only describe it)
