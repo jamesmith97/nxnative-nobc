@@ -239,6 +239,9 @@ class LauncherThaiTests(unittest.TestCase):
         for phrase in required:
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, runtime)
+        self.assertIn('NSString *title = [NSString stringWithFormat:@"%s (ผู้ใช้ %d)%s", users[i].nickname, slot + 1, users[i].open ? " - กำลังใช้งาน" : ""];', runtime)
+        self.assertNotIn('(user %d)', runtime)
+        self.assertNotIn(' - in use', runtime)
         self.assertNotIn('@"Choose a user"', runtime)
         self.assertNotIn('@"Add user"', runtime)
         self.assertNotIn('@"Screenshot not saved"', runtime)
