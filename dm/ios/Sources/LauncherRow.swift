@@ -97,7 +97,9 @@ func dmThai(_ value: String) -> String {
     if let translated = exact0[value] { return translated }
     if let translated = exact1[value] { return translated }
     if let translated = exact2[value] { return translated }
-    if let translated = exact3[value] { return translated }\n    if let translated = exact4[value] { return translated }\n    if let translated = exact5[value] { return translated }
+    if let translated = exact3[value] { return translated }
+    if let translated = exact4[value] { return translated }
+    if let translated = exact5[value] { return translated }
     if value.hasPrefix("Version ") { return "เวอร์ชัน " + String(value.dropFirst("Version ".count)) }
     return value
 }
