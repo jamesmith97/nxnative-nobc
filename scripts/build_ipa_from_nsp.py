@@ -1791,7 +1791,12 @@ def stage_external_dlc(work, source):
 
     PROG.stage('stage external DLC', step='checking inputs')
     try:
+        if source.is_symlink() or not source.is_dir():
+            raise BuildError(f'--aoc-dir must be a real directory: {source}')
         images = files_with_suffix(source, '.img')
+        for image in images:
+            if image.is_symlink():
+                raise BuildError(f'--aoc-dir image must not be a symlink: {image}')
         inputs = snapshot(images)
         if out.is_dir() and reused(dst / 'inputs.key', fingerprint(source, inputs, snapshot(sorted(out.iterdir())))) is not None:
             PROG.end(f'{len(images)} DLC, reused (inputs unchanged)')
