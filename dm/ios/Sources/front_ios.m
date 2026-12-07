@@ -426,7 +426,7 @@ void front_progress(const char *title, long done, long total) {
             [root addSubview:g_prog];
         }
         g_prog_title.text = tt; g_prog_bar.progress = total > 0 ? (float)done / (float)total : 0;
-        g_prog_count.text = [NSString stringWithFormat:@"%@ of %@", [NSNumberFormatter localizedStringFromNumber:@(done) numberStyle:NSNumberFormatterDecimalStyle],
+        g_prog_count.text = [NSString stringWithFormat:@"%@ จาก %@", [NSNumberFormatter localizedStringFromNumber:@(done) numberStyle:NSNumberFormatterDecimalStyle],
                              [NSNumberFormatter localizedStringFromNumber:@(total) numberStyle:NSNumberFormatterDecimalStyle]];
     });
 }
@@ -540,7 +540,7 @@ void front_program_handoff(int index, const char *name) {   // front.h; on the g
         LOG("front end: the app ends to start again; the player is asked to open it again");
         usleep(3000 * 1000); return;
     }
-    NSString *nm = name && *name ? @(name) : [NSString stringWithFormat:@"program %d", index];
+    NSString *nm = name && *name ? @(name) : [NSString stringWithFormat:@"โปรแกรม %d", index];
     if (!notify_allowed()) {
         handoff_notice([NSString stringWithFormat:@"เปิดแอปอีกครั้งเพื่อเริ่ม %@", nm]);
         LOG("front end: program %d starts at the next start of the app (notifications not allowed)", index);
