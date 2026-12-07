@@ -79,6 +79,13 @@ func dmThai(_ value: String) -> String {
         "Add user":"เพิ่มผู้เล่น","Skip":"ข้าม","Save failed":"บันทึกไม่สำเร็จ"
     ]
     let exact5: [String: String] = [
+        "Contribute prewarm lists automatically":"ร่วมส่งรายการเตรียม Shader โดยอัตโนมัติ",
+        "Sends pso_user.tsv, the game title ID, and version to the nxnative inbox.":"ส่งไฟล์ pso_user.tsv, รหัสเกม และเวอร์ชันไปยังกล่องรับข้อมูลของ nxnative",
+        "Update prewarm list":"อัปเดตรายการเตรียม Shader",
+        "Download the latest community prewarm list from GitHub.":"ดาวน์โหลดรายการเตรียม Shader ล่าสุดจากชุมชนผ่าน GitHub",
+        "Downloaded list active (":"เปิดใช้รายการที่ดาวน์โหลดแล้ว (",
+        " pipelines).":" ไปป์ไลน์)",
+        "Downloaded prewarm list active.":"เปิดใช้รายการเตรียม Shader ที่ดาวน์โหลดแล้ว",
         "Show this window at launch":"แสดงหน้าต่างนี้เมื่อเปิดแอป",
         "Render scale":"สเกลการเรนเดอร์","Rumble cutoff":"เกณฑ์เริ่มแรงสั่น",
         "Frame-rate counter":"ตัวแสดงอัตราเฟรม","Picture shape":"สัดส่วนภาพ",
