@@ -64,10 +64,15 @@ int main(void) {
                 layouts[r & 0xff]++; if (r & 0x100) { swapped++; swap_by[r & 0xff]++; }
             }
             id<MTLBuffer> bin = [dev newBufferWithBytes:in length:in_size options:MTLResourceStorageModeShared];
-            id<MTLBuffer> bout = [dev newBufferWithLength:out_size options:MTLResourceStorageModeShared]; memset(bout.contents, 0xCD, out_size);
+            id<MTLBuffer> bout = [dev newBufferWithLength:out_size options:MTLResourceStorageModeShared];
+            if (!bin || !bout) { printf("BC%d: Metal buffer allocation failed\\n", kind); free(in); free(out_ref); return 1; }
+            memset(bout.contents, 0xCD, out_size);
             uint32_t p[7] = {off_in, pitch_in, off_out, pitch_out, nbx, nby, (uint32_t)kind};
             uint64_t t0 = now_ns();
-            id<MTLCommandBuffer> cb = [q commandBuffer]; id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            if (!cb) { printf("BC%d: Metal command buffer allocation failed\\n", kind); free(in); free(out_ref); return 1; }
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            if (!e) { printf("BC%d: Metal compute encoder allocation failed\\n", kind); free(in); free(out_ref); return 1; }
             [e setComputePipelineState:ps]; [e setBuffer:bin offset:0 atIndex:0]; [e setBytes:p length:sizeof p atIndex:1]; [e setBuffer:bout offset:0 atIndex:2];
             [e dispatchThreads:MTLSizeMake(nbx, nby, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)]; [e endEncoding]; [cb commit]; [cb waitUntilCompleted];
             double ms = (now_ns() - t0) / 1e6;
