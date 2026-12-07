@@ -79,5 +79,5 @@ private func gameMenuRow(_ m: LauncherModel, _ s: Setting) -> UIMenuElement {
     let options = offeredOptions(s, current: now)
     let current = options.first { $0[0] == now }?[1] ?? now
     let actions = options.map { o in UIAction(title: dmThai(o[1]), attributes: attributes, state: o[0] == now ? .on : .off) { _ in pick(o[0]) } }
-    return UIMenu(title: dmThai(s.label), subtitle: fixed ? "\(current) · \(GameMenuText.fixedSetting.text)" : nil, options: .singleSelection, children: actions)
+    return UIMenu(title: dmThai(s.label), subtitle: fixed ? "\(dmThai(current)) · \(GameMenuText.fixedSetting.text)" : nil, options: .singleSelection, children: actions)
 }
