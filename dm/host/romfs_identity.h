@@ -59,6 +59,8 @@ static void romfs_id_field(char *dst, size_t cap, const char *v, size_t n) {
 static int romfs_id_parse(const char *text, romfs_id *out) {
     memset(out, 0, sizeof *out);
     if (strncmp(text, "DMROMFSID1 ", 11)) return 0;
+    const char *nl = strchr(text, '\n');
+    if (!nl || nl[1] || memchr(text, '\r', (size_t)(nl - text))) return 0;
     unsigned have = 0; const char *p = text + 11;
     while (*p && *p != '\n') {
         const char *e = p; while (*e && *e != ' ' && *e != '\n') e++;
@@ -109,8 +111,8 @@ static int romfs_id_check(const char *expected_path, const char *image_path, rom
     FILE *f = fopen(expected_path, "r");
     if (!f) return errno == ENOENT ? ROMFS_ID_NONE : ROMFS_ID_BAD;
     size_t n = fread(text, 1, sizeof text - 1, f); int read_error = ferror(f); int extra = !feof(f); fclose(f); text[n] = 0;
-    // The packaged identity is exactly one newline-terminated ASCII record. Do not accept a valid prefix with trailing data or a truncated oversized file.
-    if (read_error || extra || !n || text[n - 1] != '\n' || !romfs_id_parse(text, want)) return ROMFS_ID_BAD;
+    // The packaged identity is exactly one newline-terminated ASCII record. Reject embedded NULs and trailing records as well as truncated oversized files.
+    if (read_error || extra || !n || memchr(text, 0, n) || text[n - 1] != '\n' || !romfs_id_parse(text, want)) return ROMFS_ID_BAD;
     if (!romfs_id_of_image(image_path, got)) return errno == ENOENT ? ROMFS_ID_MISSING : ROMFS_ID_UNREADABLE;
     return romfs_id_same(want, got) ? ROMFS_ID_OK : ROMFS_ID_DIFFERENT;
 }
