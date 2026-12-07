@@ -47,6 +47,24 @@ class Identity(unittest.TestCase):
         self.assertTrue(line.startswith('DMROMFSID1 title=')); self.assertNotIn('\n', line)
         with self.assertRaises(ValueError): image.parse_identity('something else')
         with self.assertRaises(ValueError): image.parse_identity('DMROMFSID1 title=x')
+        valid = 'DMROMFSID1 title=T version=1 build=b size=64 index=0123456789abcdef'
+        self.assertEqual(image.parse_identity(valid + '\\n')['size'], 64)
+        malformed = (
+            valid + ' size=64',                         # duplicate field
+            valid.replace('index=', 'extra=x index='), # unknown field
+            valid.replace('size=64', 'size=+64'),       # non-decimal size
+            valid.replace('size=64', 'size=0'),         # impossible image size
+            valid.replace('index=0123456789abcdef', 'index=0123456789ABCDEf'), # uppercase hex
+            valid.replace('index=0123456789abcdef', 'index=1234'), # short hash
+            valid.replace('title=T ', ''),              # missing metadata field
+            valid.replace('  ', ' '),
+            valid + '\\nextra',
+            valid + '\\r\\n',
+            valid.replace(' ', '\\t', 1),
+        )
+        for bad in malformed:
+            with self.subTest(identity=bad), self.assertRaises(ValueError):
+                image.parse_identity(bad)
 
     def test_same_image_same_identity_other_image_other_identity(self):
         a, b = image.identity(self.wanted, 'A', '1', 'x'), image.identity(self.wanted, 'B', '2', 'y')
