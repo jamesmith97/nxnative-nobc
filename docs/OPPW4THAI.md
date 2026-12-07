@@ -50,6 +50,11 @@ Purpose: produce a Thai-first iOS launcher/runtime package for the user's own Ja
 
 These findings are source-level evidence. No IPA has yet been built or inspected for this project, and no Japanese ONE PIECE dump has been surveyed.
 
+### Title-ID guardrail
+
+- The repository path `dm/games/01002B00111A2000/` is explicitly identified by its own `game.tsv` and README as **Hyrule Warriors: Age of Calamity**, not a ONE PIECE title. It is an existing sample profile only and must not be reused as the OPPW4 Japan title ID.
+- No OPPW4 Japan title ID, region, base/update version or DLC relationship is asserted until the user's supplied control metadata and source files are inspected.
+
 ## Work plan
 
 1. Inspect current branch, CI, packer, iOS app target, launcher/UI resources and game-profile conventions.
