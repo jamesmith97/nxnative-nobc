@@ -533,6 +533,48 @@ class Pack(Base):
             nsp.scan_dump(bad)
 
 
+
+class DlcExtractionCache(unittest.TestCase):
+    def test_same_size_and_mtime_but_different_dlc_bytes_are_not_reused(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            package = root / 'same-name.nsp'
+            package.write_bytes(b'AAAA')
+            fixed_ns = 1_700_000_000_000_000_000
+            os.utime(package, ns=(fixed_ns, fixed_ns))
+            work = root / 'work'
+            work.mkdir()
+            app = TID
+            tid = app + 0x1001
+            fam = {'extracted': False, 'dlc': [(tid, 0, package)], 'nup': False, 'dump': False}
+            calls = []
+
+            def fake_run(argv, log, **kwargs):
+                calls.append(tuple(argv))
+                out = Path(argv[4])
+                source = root / f'generated-{len(calls)}'
+                source.mkdir()
+                (source / 'marker').write_text(str(len(calls)))
+                romfs_image.pack(source, out)
+
+            with mock.patch.object(nsp, 'run', side_effect=fake_run), mock.patch.object(nsp, 'PROG'):
+                first = nsp.extract_aoc('nx', 'keys', REPO, work, app, fam, work)
+                self.assertEqual(first, work / 'aoc')
+                self.assertEqual(len(calls), 1)
+                self.assertIn('marker', romfs_image.read_index(first / '1.img'))
+
+                # Deliberately preserve every metadata field the previous DLC key used.
+                package.write_bytes(b'BBBB')
+                os.utime(package, ns=(fixed_ns, fixed_ns))
+                self.assertEqual(package.stat().st_size, 4)
+                self.assertEqual(package.stat().st_mtime_ns, fixed_ns)
+
+                second = nsp.extract_aoc('nx', 'keys', REPO, work, app, fam, work)
+                self.assertEqual(second, work / 'aoc')
+                self.assertEqual(len(calls), 2)
+                self.assertEqual((second / '1.img').read_bytes() != b'', True)
+
+
 class Stop(Exception): pass
 
 
