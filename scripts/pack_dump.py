@@ -236,7 +236,7 @@ def pack_dlc(app, dlc, aoc, say=print, *, aoc_base=None):   # {DLC title ID: its
         # Retire only generated DLC images and their packer sidecars; leave user files
         # and directories in the shared AOC folder untouched.
         for f in aoc.iterdir():
-            if re.fullmatch(r'[0-9]+\.img(?:\.inputs\.json)?', f.name) and f.name.removesuffix('.inputs.json') not in want:
+            if f.is_file() and not f.is_symlink() and re.fullmatch(r'[0-9]+\.img(?:\.inputs\.json)?', f.name) and f.name.removesuffix('.inputs.json') not in want:
                 _remove_entry(f)
     for name, roms in want.items(): pack(roms, aoc / name, say)
 
