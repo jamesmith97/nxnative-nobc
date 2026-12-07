@@ -45,7 +45,7 @@ class LauncherThaiTests(unittest.TestCase):
     def test_translation_maps_have_no_duplicate_keys(self):
         import re
         for index in range(6):
-            match = re.search(rf"let exact{index}: \[String: String\] = \[(.*?)\n    \];", self.row, re.S)
+            match = re.search(rf"let exact{index}: \\[String: String\\] = \\[(.*?)\\n    \\](?:;)?", self.row, re.S)
             self.assertIsNotNone(match, f"exact{index} dictionary is missing")
             keys = re.findall(r'^\s*"((?:[^"\\]|\\.)*)"\s*:', match.group(1), re.M)
             duplicates = sorted({key for key in keys if keys.count(key) > 1})
