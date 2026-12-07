@@ -276,6 +276,18 @@ class Scan(Base):
 class Pack(Base):
     def out(self): return self.dump / 'out'
 
+    def test_dlc_pruning_preserves_directories_named_like_generated_images(self):
+        aoc = self.dump / 'aoc'
+        aoc.mkdir()
+        keep = aoc / '7.img'
+        keep.mkdir()
+        (keep / 'user-data').write_text('preserve')
+        stale = aoc / '8.img'
+        stale.write_bytes(b'old generated image')
+        pack_dump.pack_dlc(TID, {}, aoc, say=lambda s: None)
+        self.assertEqual((keep / 'user-data').read_text(), 'preserve')
+        self.assertFalse(stale.exists())
+
     def test_update_packed_on_its_own(self):
         pack_dump.pack_version(self.dump / f'updates/{VER}', TID, self.out(), say=lambda s: None)
         self.assertEqual((self.out() / 'ExeFS/main').read_bytes(), b'new code')
