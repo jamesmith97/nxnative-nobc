@@ -12,7 +12,7 @@ does not read a multi-gigabyte file into RAM.
 - `NXNATIVE_MAX_FILE_BYTES`: default 80 GiB.
 - `NXNATIVE_MAX_TOTAL_BYTES`: default 100 GiB.
 - `NXNATIVE_CHUNK_BYTES`: default 16 MiB; allowed 1–64 MiB.
-- `NXNATIVE_UPLOAD_TTL_SECONDS`: default 24 hours of inactivity since the last successfully acknowledged state update (not a hard limit from session creation). Expired sessions are also reclaimed when a new upload is created, before active-session and free-space quotas are checked.
+- `NXNATIVE_UPLOAD_TTL_SECONDS`: default 24 hours of inactivity since the last successfully acknowledged state update (not a hard limit from session creation). Expired sessions are also reclaimed when a new upload is created, before active-session and free-space quotas are checked. Cleanup skips sessions with an in-flight chunk write so a concurrent request is not deleted while its body is streaming.
 - `PORT`: default 8080.
 
 Never put the bearer token in the static browser page or source control. A
