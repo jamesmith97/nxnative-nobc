@@ -256,5 +256,25 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertIn('_menu.accessibilityLabel = @"เมนู";', gamepad)
         self.assertNotIn('_menu.accessibilityLabel = @"Menu";', gamepad)
 
+
+    def test_romfs_identity_diagnostics_are_thai_and_keep_operational_tokens(self):
+        identity = (ROOT / "dm/host/romfs_identity.h").read_text()
+        required = (
+            "ไม่พบไฟล์ภาพเกมบนอุปกรณ์นี้",
+            "ไฟล์ภาพเกมบนอุปกรณ์นี้ไม่สมบูรณ์หรือไม่ถูกต้อง",
+            "ไฟล์ภาพเกมบนอุปกรณ์นี้เป็นของเกมคนละเวอร์ชัน",
+            "ไม่สามารถอ่านข้อมูลระบุตัวตนไฟล์เกมของแอปนี้ (romfs.id) ได้",
+            "คาดว่าต้องใช้: %s",
+            "พบไฟล์: %llu ไบต์, index %016llx",
+            "scripts/push_romfs.sh <device UDID> %s <RomFS.img>",
+            "build_ipa_from_nsp.py จะแสดงคำสั่งทั้งหมด",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, identity)
+        self.assertNotIn("There is no game file image", identity)
+        self.assertNotIn("The game file image on this device", identity)
+        self.assertNotIn("On the Mac run:", identity)
+
 if __name__ == "__main__":
     unittest.main()
