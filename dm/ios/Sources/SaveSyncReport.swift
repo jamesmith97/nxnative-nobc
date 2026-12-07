@@ -26,7 +26,9 @@ struct SaveSyncReport {
             let kv = pair.split(separator: "=", maxSplits: 1)
             if kv.count == 2 { f[String(kv[0])] = String(kv[1]) }
         }
-        guard let s = f["sync"], let c = f["conflict"], let cl = f["cloud"].flatMap({ Int($0) }) else { return nil }
+        guard let s = f["sync"], (s == "0" || s == "1"),
+              let c = f["conflict"], (c == "0" || c == "1"),
+              let cl = f["cloud"].flatMap({ Int($0) }), (-1...1).contains(cl) else { return nil }
         func text(_ k: String) -> String { f[k] == "-" ? "" : (f[k] ?? "") }
         func date(_ k: String) -> Date { Date(timeIntervalSince1970: Double(f[k] ?? "0") ?? 0) }
         sync = s == "1"; conflict = c == "1"; sameTitle = f["sametitle"] != "0"; cloud = cl
