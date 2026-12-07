@@ -1331,6 +1331,47 @@ class ExternalDlc(Base):
                 nsp.main(nsp.parse_args([str(target), '--aoc-dir', str(self.source)]))
 
 
+class SwapIn(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.dst = self.root / 'output'
+        self.tmp = self.root / 'output.partial'
+        self.old = self.root / 'output.old.partial'
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_failed_new_output_rename_restores_previous_output(self):
+        (self.dst / 'marker').parent.mkdir()
+        (self.dst / 'marker').write_text('old')
+        (self.tmp / 'marker').parent.mkdir()
+        (self.tmp / 'marker').write_text('new')
+        rename = Path.rename
+
+        def fail_new(source, target):
+            if source == self.tmp and target == self.dst:
+                raise OSError('simulated publish failure')
+            return rename(source, target)
+
+        with mock.patch.object(Path, 'rename', autospec=True, side_effect=fail_new):
+            with self.assertRaisesRegex(OSError, 'simulated publish failure'):
+                nsp.swap_in(self.tmp, self.dst)
+        self.assertEqual((self.dst / 'marker').read_text(), 'old')
+        self.assertTrue((self.tmp / 'marker').is_file())
+        self.assertFalse(self.old.exists())
+
+    def test_recovers_interrupted_old_partial_before_publishing(self):
+        (self.old / 'marker').parent.mkdir()
+        (self.old / 'marker').write_text('old')
+        (self.tmp / 'marker').parent.mkdir()
+        (self.tmp / 'marker').write_text('new')
+        nsp.swap_in(self.tmp, self.dst)
+        self.assertEqual((self.dst / 'marker').read_text(), 'new')
+        self.assertFalse(self.old.exists())
+        self.assertFalse(self.tmp.exists())
+
+
 class Main(Base):
     def test_aoc_dir_supplies_the_builds_dlc(self):
         write_nup(self.path, [(0, TID, 0, version(), META), (1, TID, VER, version(), b'')])
