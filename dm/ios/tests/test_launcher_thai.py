@@ -115,5 +115,20 @@ class LauncherThaiTests(unittest.TestCase):
         ):
             self.assertIn(f'"{phrase}":', self.row)
 
+
+    def test_ios_system_permission_prompts_are_thai(self):
+        project = (REPO / "dm/ios/project.yml").read_text()
+        required = (
+            "ใช้ Bluetooth เพื่อเชื่อมต่อคอนโทรลเลอร์ Nintendo Switch 2",
+            "ค้นหาผู้เล่นอื่นในเครือข่าย Wi-Fi นี้",
+            "บันทึกภาพหน้าจอที่ถ่ายในเกมลงในคลังรูปภาพของคุณ",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, project)
+        self.assertNotIn("Plays Nintendo Switch 2 controllers over Bluetooth", project)
+        self.assertNotIn("Finds other players on this Wi-Fi", project)
+        self.assertNotIn("Saves the screenshots you take in the game", project)
+
 if __name__ == "__main__":
     unittest.main()
