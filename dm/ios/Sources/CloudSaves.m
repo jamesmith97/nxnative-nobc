@@ -37,14 +37,14 @@ NSString *dm_cloud_saves_path(BOOL *stale) {
         close_scope();
         // A re-signed build gets a bookmark the system will not resolve for it. Keep the data, the
         // player may install the same signature again, and let the launcher ask for a new pick.
-        fprintf(stderr, "boot: the picked cloud-save folder bookmark does not resolve (%s)\n", error.localizedDescription.UTF8String ?: "no reason given");
+        fprintf(stderr, "boot: ไม่สามารถเปิดบุ๊กมาร์กโฟลเดอร์เซฟบนคลาวด์ที่เลือกได้ (%s)\n", error.localizedDescription.UTF8String ?: "no reason given");
         if (stale) *stale = YES;
         return nil;
     }
     if (opened && ![opened.path isEqualToString:url.path]) close_scope();
     if (!opened) {
         if (![url startAccessingSecurityScopedResource]) {
-            fprintf(stderr, "boot: could not open access to the picked cloud-save folder (%s)\n", url.path.UTF8String ?: "?");
+            fprintf(stderr, "boot: ไม่สามารถเข้าถึงโฟลเดอร์เซฟบนคลาวด์ที่เลือกได้ (%s)\n", url.path.UTF8String ?: "?");
             if (stale) *stale = YES;
             return nil;
         }
@@ -66,13 +66,13 @@ BOOL dm_store_cloud_saves(NSURL *url) {
     if (bookmark) back = [NSURL URLByResolvingBookmarkData:bookmark options:0 relativeToURL:nil bookmarkDataIsStale:nil error:&error];
     if (!bookmark || !back) {
         // A bookmark that cannot come back is not saved as if it were good.
-        fprintf(stderr, "[RED] could not bookmark %s: %s\n", url.path.UTF8String ?: "?",
+        fprintf(stderr, "[RED] ไม่สามารถบันทึกบุ๊กมาร์กของ %s: %s\n", url.path.UTF8String ?: "?",
                 error.localizedDescription.UTF8String ?: (bookmark ? "the bookmark does not resolve again" : "no bookmark data"));
         return NO;
     }
     [NSUserDefaults.standardUserDefaults setObject:bookmark forKey:kCloudSaves];
     close_scope();
-    fprintf(stderr, "launcher: cloud-save folder set to %s\n", url.path.UTF8String ?: "?");
+    fprintf(stderr, "launcher: ตั้งค่าโฟลเดอร์เซฟบนคลาวด์เป็น %s\n", url.path.UTF8String ?: "?");
     return YES;
 }
 
@@ -86,9 +86,9 @@ void dm_cloud_saves_env(void) {
     if (getenv("DM_SAVE_SYNC") && !fromPick) return;
     BOOL stale = NO;
     NSString *folder = dm_cloud_saves_path(&stale);
-    if (stale && !folder) fprintf(stderr, "boot: the cloud-save folder needs to be chosen again; cloud saves are off\n");
+    if (stale && !folder) fprintf(stderr, "boot: ต้องเลือกโฟลเดอร์เซฟบนคลาวด์อีกครั้ง; ปิดการซิงก์เซฟบนคลาวด์แล้ว\n");
     if (folder.length) {
         setenv("DM_SAVE_SYNC", folder.fileSystemRepresentation, 1); fromPick = YES;
-        fprintf(stderr, "boot: cloud saves through %s\n", folder.fileSystemRepresentation);
+        fprintf(stderr, "boot: ซิงก์เซฟผ่าน %s\n", folder.fileSystemRepresentation);
     } else if (fromPick) { unsetenv("DM_SAVE_SYNC"); fromPick = NO; }
 }
