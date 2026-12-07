@@ -136,7 +136,7 @@ static void launcher_done(void) { [g_root startGame]; }
     front_ios_notify_setup();
     if (!front_ios_boot_ok()) {   // No game files: show a hint and do not start the host
         const char *why = front_ios_boot_message();
-        [self showHint:why ? [NSString stringWithFormat:@"Game files unusable.\n%s", why] : @"Game files not found.\nPut the RomFS folder into this App's Documents as \"romfs\" (Files app), then restart."]; return;
+        [self showHint:why ? [NSString stringWithFormat:@"ไฟล์เกมใช้งานไม่ได้\n%s", why] : @"ไม่พบไฟล์เกม\nโปรดใส่โฟลเดอร์ RomFS ใน Documents ของแอปนี้ โดยตั้งชื่อว่า \"romfs\" (ผ่านแอปไฟล์) แล้วเปิดแอปใหม่"]; return;
     }
     front_ios_audio_watch();
 #if defined(__IPHONE_27_0)   // compiled only with an SDK that has the scene accessory API
@@ -170,7 +170,7 @@ static void launcher_done(void) { [g_root startGame]; }
     dm_cloud_saves_env();   // DM_SAVE_SYNC from the launcher's Cloud saves pick, before the game's first save mount reads it (CloudSaves.m, save_sync.h)
     front_hud_env();   // apply the Play selection before the device check and game view (GitHub issue #840)
     const char *dev = front_ios_device_check();
-    if (dev) { dm_session_events_end_boot_failed(); [self showHint:[NSString stringWithFormat:@"This device is not supported.\n%s", dev]]; return; }   // the host does not start
+    if (dev) { dm_session_events_end_boot_failed(); [self showHint:[NSString stringWithFormat:@"อุปกรณ์นี้ไม่รองรับ\n%s", dev]]; return; }   // the host does not start
     {   // Picture shape "auto" (the launcher's Match screen): the app window's own shape when it is taller than 16:9 (an iPad's 4:3, an unfolded iPhone Duo's 1.43:1; loader.c
         // takes 1.3 to 1.77), else 16:9. The window's, not the screen's: on an iPad under Stage Manager or Split View the app does not fill the screen. Resolved here, before the
         // host writes the state page (main.c dm_fps_state_apply)
@@ -223,7 +223,7 @@ static void launcher_done(void) { [g_root startGame]; }
     DmLayout layout = onTV ? dm_layout_pad_only(b) : dm_layout_picture(dm_layout(b, gameInsets, self.partiallyOpen, division, g_picture_aspect), b, self.fill, g_picture_aspect);
     if (!onTV) self.game.frame = layout.game;
     layout.topSafeOnly = duoPortrait;
-    NSString *line = [NSString stringWithFormat:@"%@, hinge %ld%s, divisions %@, picture %@, controls %@", onTV ? @"pad only (picture on the TV)" : layout.separated ? @"split" : self.fill ? @"overlay, Fill" : @"overlay",
+    NSString *line = [NSString stringWithFormat:@"%@, hinge %ld%s, divisions %@, picture %@, controls %@", onTV ? @"ใช้ปุ่มควบคุมบนเครื่อง ภาพแสดงบนทีวี" : layout.separated ? @"แยกจอ" : self.fill ? @"ซ้อนทับ เต็มจอ" : @"ซ้อนทับ",
                       (long)self.hingeStatus, self.partiallyOpen ? " (half open)" : "", regionLog, NSStringFromCGRect(layout.game), NSStringFromCGRect(layout.controls)];
     if (![line isEqualToString:self.layoutLog]) { self.layoutLog = line; LOG("front end: layout %s", line.UTF8String); }
     self.pad.frame = b;
@@ -241,8 +241,8 @@ static void launcher_done(void) { [g_root startGame]; }
 - (void)viewDidAppear:(BOOL)a {
     [super viewDidAppear:a];
     if (!front_ios_boot_ok() && front_ios_boot_message() && !self.presentedViewController) {   // a slim build whose game file image is missing or another version (main.m)
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Game files" message:@(front_ios_boot_message()) preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"ไฟล์เกม" message:@(front_ios_boot_message()) preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"ตกลง" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:a animated:YES completion:nil];
     }
     if (self.launched || !front_ios_boot_ok()) return;
@@ -536,19 +536,19 @@ static void handoff_notice(NSString *text) {   // the game is ending: no sound, 
 }
 void front_program_handoff(int index, const char *name) {   // front.h; on the guest thread that called oe::ExecuteProgram or oe::RequestToRelaunchApplication, before the graceful exit
     if (!multi_program()) {
-        handoff_notice(@"The game restarts.\nOpen the app again to continue.");
+        handoff_notice(@"เกมกำลังเริ่มใหม่\nโปรดเปิดแอปอีกครั้งเพื่อเล่นต่อ");
         LOG("front end: the app ends to start again; the player is asked to open it again");
         usleep(3000 * 1000); return;
     }
     NSString *nm = name && *name ? @(name) : [NSString stringWithFormat:@"program %d", index];
     if (!notify_allowed()) {
-        handoff_notice([NSString stringWithFormat:@"Open the app again to start %@.", nm]);
+        handoff_notice([NSString stringWithFormat:@"เปิดแอปอีกครั้งเพื่อเริ่ม %@", nm]);
         LOG("front end: program %d starts at the next start of the app (notifications not allowed)", index);
         usleep(3000 * 1000); return;
     }
     handoff_notice([NSString stringWithFormat:@"Starting %@\u2026", nm]);
     usleep(1500 * 1000);
-    UNMutableNotificationContent *c = [UNMutableNotificationContent new]; c.body = [NSString stringWithFormat:@"Tap to start %@", nm];
+    UNMutableNotificationContent *c = [UNMutableNotificationContent new]; c.body = [NSString stringWithFormat:@"แตะเพื่อเริ่ม %@", nm];
     UNNotificationRequest *r = [UNNotificationRequest requestWithIdentifier:@"dm.program" content:c trigger:[UNTimeIntervalNotificationTrigger triggerWithTimeInterval:1.0 repeats:NO]];
     __block NSError *err = nil; dispatch_semaphore_t added = dispatch_semaphore_create(0);
     [UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:r withCompletionHandler:^(NSError *e) { err = e; dispatch_semaphore_signal(added); }];
@@ -570,7 +570,7 @@ int front_user_select(const front_user *users, int count, int allow_create, int 
             for (UIWindow *w in ((UIWindowScene *)s).windows) if (w.isKeyWindow) vc = w.rootViewController;
         while (vc.presentedViewController) vc = vc.presentedViewController;
         if (!vc || vc.isBeingDismissed) { dispatch_semaphore_signal(done); return; }
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Choose a user" message:@"Choose who will play. Each user keeps separate progress." preferredStyle:UIAlertControllerStyleAlert];
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"เลือกผู้เล่น" message:@"เลือกผู้เล่น แต่ละผู้ใช้จะมีข้อมูลความคืบหน้าแยกจากกัน" preferredStyle:UIAlertControllerStyleAlert];
         for (int i = 0; i < count; i++) {
             int slot = users[i].slot;
             NSString *title = [NSString stringWithFormat:@"%s (user %d)%s", users[i].nickname, slot + 1, users[i].open ? " - in use" : ""];
@@ -578,13 +578,13 @@ int front_user_select(const front_user *users, int count, int allow_create, int 
                 (void)a; result = slot; dispatch_semaphore_signal(done);
             }]];
         }
-        if (allow_create) [alert addAction:[UIAlertAction actionWithTitle:@"Add user" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        if (allow_create) [alert addAction:[UIAlertAction actionWithTitle:@"เพิ่มผู้ใช้" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
             (void)a; result = FRONT_USER_CREATE; dispatch_semaphore_signal(done);
         }]];
-        if (allow_skip) [alert addAction:[UIAlertAction actionWithTitle:@"Skip" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        if (allow_skip) [alert addAction:[UIAlertAction actionWithTitle:@"ข้าม" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
             (void)a; result = FRONT_USER_SKIP; dispatch_semaphore_signal(done);
         }]];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
+        [alert addAction:[UIAlertAction actionWithTitle:@"ยกเลิก" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
             (void)a; dispatch_semaphore_signal(done);
         }]];
         dm_gamepad_reset();
@@ -605,8 +605,8 @@ int front_text_input(const char *title, const char *sub, const char *guide, cons
     dispatch_async(dispatch_get_main_queue(), ^{
         UIAlertController *ac = [UIAlertController alertControllerWithTitle:t message:m preferredStyle:UIAlertControllerStyleAlert];
         [ac addTextFieldWithConfigurationHandler:^(UITextField *f) { f.text = init; f.placeholder = ph; }];
-        [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { (void)x; r = 1; text = ac.textFields.firstObject.text; dispatch_semaphore_signal(done); }]];
-        [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { (void)x; dispatch_semaphore_signal(done); }]];
+        [ac addAction:[UIAlertAction actionWithTitle:@"ตกลง" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { (void)x; r = 1; text = ac.textFields.firstObject.text; dispatch_semaphore_signal(done); }]];
+        [ac addAction:[UIAlertAction actionWithTitle:@"ยกเลิก" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { (void)x; dispatch_semaphore_signal(done); }]];
         UIViewController *vc = nil;
         for (UIScene *s in UIApplication.sharedApplication.connectedScenes) if ([s isKindOfClass:UIWindowScene.class]) for (UIWindow *w in ((UIWindowScene *)s).windows) if (w.isKeyWindow) vc = w.rootViewController;
         if (!vc) { dispatch_semaphore_signal(done); return; }
@@ -696,7 +696,7 @@ static void shot_finish_fallback(NSString *tmp, const char *why, int is_error) {
     NSString *saved = shot_save_fallback(tmp);
     if (saved) LOG("%sfront end: screenshot saved to Files (%s): %s", is_error ? "[RED] " : "", why, saved.fileSystemRepresentation);
     else LOG("[RED] front end: screenshot not saved (%s; fallback write failed)", why);
-    shot_toast_main(saved ? @"Screenshot saved to Files" : @"Screenshot not saved", 0);
+    shot_toast_main(saved ? @"บันทึกภาพหน้าจอไว้ในแอปไฟล์แล้ว" : @"ไม่สามารถบันทึกภาพหน้าจอได้", 0);
 }
 static void shot_import_photos(CGImageRef img) {
     size_t w = CGImageGetWidth(img), h = CGImageGetHeight(img);
@@ -709,7 +709,7 @@ static void shot_import_photos(CGImageRef img) {
     if (!wrote) {
         unlink(tmp.fileSystemRepresentation);
         LOG("[RED] front end: screenshot PNG encode failed (%zux%zu)", w, h);
-        shot_toast_main(@"Screenshot not saved", 0);
+        shot_toast_main(@"ไม่สามารถบันทึกภาพหน้าจอได้", 0);
         return;
     }
     // Guard against TCC SIGABRT in custom front ends or harnesses that omit NSPhotoLibraryAddUsageDescription
@@ -729,7 +729,7 @@ static void shot_import_photos(CGImageRef img) {
             if (success) {
                 unlink(tmp.fileSystemRepresentation);
                 LOG("front end: screenshot saved to Photos (%zux%zu)", w, h);
-                shot_toast_main(@"Screenshot saved to Photos", 0);
+                shot_toast_main(@"บันทึกภาพหน้าจอไปยังแอปรูปภาพแล้ว", 0);
             } else {
                 shot_finish_fallback(tmp, error.localizedDescription.UTF8String ?: "Photos import failed", 1);
             }
@@ -743,7 +743,7 @@ static void shot_capture_cb(void *cgimage, void *ctx) {
     uint64_t seq = (uint64_t)(uintptr_t)ctx;
     if (!cgimage) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (seq == g_shot_seq) shot_toast(@"Screenshot not saved", 0);
+            if (seq == g_shot_seq) shot_toast(@"ไม่สามารถบันทึกภาพหน้าจอได้", 0);
         });
         return;
     }
@@ -757,7 +757,7 @@ void front_screenshot_take(void) {
     if (![NSThread isMainThread]) { dispatch_async(dispatch_get_main_queue(), ^{ front_screenshot_take(); }); return; }
     if (!g_root || !g_layer || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     uint64_t seq = ++g_shot_seq;
-    shot_toast(@"Saving screenshot…", 1);
+    shot_toast(@"กำลังบันทึกภาพหน้าจอ…", 1);
     uint64_t cap = dm_gfx_capture_next(shot_capture_cb, (void *)(uintptr_t)seq);
     // Cancel only if no frame presents within 3 s; once grab_capture pops the callback, cancel is a no-op and never races with the Photos permission alert.
     if (cap) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -774,10 +774,10 @@ void front_save_failed(int err) {
         for (UIScene *s in UIApplication.sharedApplication.connectedScenes) if ([s isKindOfClass:UIWindowScene.class]) for (UIWindow *w in ((UIWindowScene *)s).windows) if (w.isKeyWindow) vc = w.rootViewController;
         while (vc.presentedViewController) vc = vc.presentedViewController;
         if (!vc) { LOG("[RED] front end: no window for the save-failure alert errno=%d", err); return; }
-        NSString *m = err == ENOSPC ? @"Storage is full, so progress was not saved. Free up space and save again."
-                                    : [NSString stringWithFormat:@"Saving failed (errno %d); progress was not saved.", err];
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Save failed" message:m preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        NSString *m = err == ENOSPC ? @"พื้นที่จัดเก็บเต็ม จึงไม่ได้บันทึกความคืบหน้า โปรดเพิ่มพื้นที่ว่างแล้วบันทึกอีกครั้ง"
+                                    : [NSString stringWithFormat:@"บันทึกไม่สำเร็จ (errno %d) จึงไม่ได้บันทึกความคืบหน้า", err];
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"บันทึกไม่สำเร็จ" message:m preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"ตกลง" style:UIAlertActionStyleDefault handler:nil]];
         [vc presentViewController:a animated:YES completion:nil];
     });
 }
