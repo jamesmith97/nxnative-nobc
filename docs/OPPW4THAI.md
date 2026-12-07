@@ -201,3 +201,11 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Extended the dedicated RomFS identity/source-safety regression suite with a FIFO (named pipe) case.
 - The test verifies that source enumeration and packing reject a FIFO as a non-regular filesystem entry, and that no output image is published.
 - The regression is committed but has not been executed in this session; GitHub Actions must report a completed run before it can be marked as passing.
+
+
+### RomFS non-blocking special-file open (2026-12-08)
+
+- Source review identified a race window between filesystem type inspection and opening a payload: a regular file could be replaced by a FIFO before os.open(), causing a blocking read-only open before the descriptor-type check.
+- copy_file() now requests O_NONBLOCK where supported, in addition to O_NOFOLLOW, then retains the descriptor-level regular-file check. Nonblocking mode is ignored for ordinary regular-file reads on supported POSIX systems.
+- Added a direct FIFO-open regression test to ensure the packer rejects the special file instead of waiting for a writer.
+- The code and regression are committed; no CI result is available yet.
