@@ -28,7 +28,7 @@ MAX_ACTIVE_UPLOADS = int(os.environ.get("NXNATIVE_MAX_ACTIVE_UPLOADS", "3"))
 MIN_FREE_BYTES = int(os.environ.get("NXNATIVE_MIN_FREE_BYTES", str(2 * 1024**3)))
 ID = re.compile(r"^[a-f0-9]{32}$")
 LOCK = threading.RLock()
-ACTIVE_WRITES: set[str] = set()
+ACTIVE_WRITES: dict[str, int] = {}
 
 
 def respond(h: BaseHTTPRequestHandler, status: int, data: dict[str, Any]) -> None:
@@ -221,7 +221,7 @@ class Handler(BaseHTTPRequestHandler):
                 state = read_state(folder)
                 if state["status"] != "uploading":
                     raise ValueError("upload is not writable")
-                ACTIVE_WRITES.add(upload_id)
+                ACTIVE_WRITES[upload_id] = ACTIVE_WRITES.get(upload_id, 0) + 1
                 write_registered = True
             start, end, total = self.parse_range()
             count = end - start + 1
@@ -274,7 +274,11 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if write_registered:
                 with LOCK:
-                    ACTIVE_WRITES.discard(upload_id)
+                    remaining_writes = ACTIVE_WRITES.get(upload_id, 0) - 1
+                    if remaining_writes > 0:
+                        ACTIVE_WRITES[upload_id] = remaining_writes
+                    else:
+                        ACTIVE_WRITES.pop(upload_id, None)
 
     def parse_range(self) -> tuple[int, int, int]:
         match = re.fullmatch(r"bytes ([0-9]+)-([0-9]+)/([0-9]+)", self.headers.get("Content-Range", ""))
