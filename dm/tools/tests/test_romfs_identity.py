@@ -48,7 +48,7 @@ class Identity(unittest.TestCase):
         with self.assertRaises(ValueError): image.parse_identity('something else')
         with self.assertRaises(ValueError): image.parse_identity('DMROMFSID1 title=x')
         valid = 'DMROMFSID1 title=T version=1 build=b size=64 index=0123456789abcdef'
-        self.assertEqual(image.parse_identity(valid + '\\n')['size'], 64)
+        self.assertEqual(image.parse_identity(valid + '\n')['size'], 64)
         malformed = (
             valid + ' size=64',                         # duplicate field
             valid.replace('index=', 'extra=x index='), # unknown field
@@ -58,8 +58,8 @@ class Identity(unittest.TestCase):
             valid.replace('index=0123456789abcdef', 'index=1234'), # short hash
             valid.replace('title=T ', ''),              # missing metadata field
             valid.replace('  ', ' '),
-            valid + '\\nextra',
-            valid + '\\r\\n',
+            valid + '\nextra',
+            valid + '\r\n',
             valid.replace(' ', '\\t', 1),
         )
         for bad in malformed:
