@@ -91,7 +91,12 @@ def validate_source_tree(src):
         raise Error(f'{src}: game version source must be a real directory')
     for name in ('exefs', 'romfs'):
         root = src / name
-        if root.is_symlink() or not root.is_dir():
+        if root.is_symlink():
+            raise Error(f'{root}: {name} must not be a symlink')
+        if not root.exists():
+            if name == 'romfs': continue  # a base or update may rely on another version's complete RomFS
+            raise Error(f'{root}: {name} must be a real directory')
+        if not root.is_dir():
             raise Error(f'{root}: {name} must be a real directory')
         for path in root.rglob('*'):
             if path.is_symlink():
