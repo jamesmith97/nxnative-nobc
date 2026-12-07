@@ -101,8 +101,19 @@ class Identity(unittest.TestCase):
             self.assertEqual(check(ident, cut)[0], UNREADABLE)
             junk = t / 'junk.id'; junk.write_text('DMROMFSID1 title=T\n'); self.assertEqual(check(junk, self.wanted)[0], BAD)
             junk.write_text('hello'); self.assertEqual(check(junk, self.wanted)[0], BAD)
-            junk.write_text(image.identity(self.wanted) + '\nextra\n'); self.assertEqual(check(junk, self.wanted)[0], BAD)
-            junk.write_text(image.identity(self.wanted)); self.assertEqual(check(junk, self.wanted)[0], BAD)
+            good = image.identity(self.wanted)
+            junk.write_text(good + '\nextra\n'); self.assertEqual(check(junk, self.wanted)[0], BAD)
+            junk.write_text(good); self.assertEqual(check(junk, self.wanted)[0], BAD)
+            for malformed in (
+                good + ' size=1',
+                good.replace('index=', 'unknown=x index='),
+                good.replace('size=', 'size=+'),
+                good.replace('index=', 'index=ABC'),
+                good.replace('title=', 'title=oversized-metadata-value-that-exceeds-the-fixed-buffer-'),
+            ):
+                junk.write_text(malformed + '\n')
+                with self.subTest(identity=malformed):
+                    self.assertEqual(check(junk, self.wanted)[0], BAD)
             self.assertEqual(check(t / 'absent.id', self.wanted)[0], NONE)   # a build without an identity takes any image
 
 
