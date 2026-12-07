@@ -60,7 +60,7 @@ class Identity(unittest.TestCase):
             valid.replace('  ', ' '),
             valid + '\nextra',
             valid + '\r\n',
-            valid.replace(' ', '\\t', 1),
+            valid.replace(' ', '\t', 1),
         )
         for bad in malformed:
             with self.subTest(identity=bad), self.assertRaises(ValueError):
