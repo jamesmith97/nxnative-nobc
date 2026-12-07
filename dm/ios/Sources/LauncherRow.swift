@@ -87,6 +87,9 @@ func dmThai(_ value: String) -> String {
         "Checking GitHub…":"กำลังตรวจสอบ GitHub…",
         "Already up to date.":"เป็นรายการเวอร์ชันล่าสุดอยู่แล้ว",
         "No online prewarm list for this game yet.":"ยังไม่มีรายการเตรียม Shader ออนไลน์สำหรับเกมนี้",
+        "Prewarm list location is unavailable.":"ไม่พบตำแหน่งรายการเตรียม Shader",
+        "Downloaded file is not a valid prewarm list.":"ไฟล์ที่ดาวน์โหลดไม่ใช่รายการเตรียม Shader ที่ถูกต้อง",
+        "Unexpected server response.":"ได้รับการตอบกลับจากเซิร์ฟเวอร์ในรูปแบบที่ไม่คาดหมาย",
         "Show this window at launch":"แสดงหน้าต่างนี้เมื่อเปิดแอป",
         "Render scale":"สเกลการเรนเดอร์","Rumble cutoff":"เกณฑ์เริ่มแรงสั่น",
         "Frame-rate counter":"ตัวแสดงอัตราเฟรม","Picture shape":"สัดส่วนภาพ",
@@ -119,6 +122,12 @@ func dmThai(_ value: String) -> String {
     if value.hasPrefix("Already up to date ("), value.hasSuffix(" pipelines).") {
         let count = String(value.dropFirst("Already up to date (".count).dropLast(" pipelines).".count))
         return "เป็นรายการเวอร์ชันล่าสุดอยู่แล้ว (" + count + " ไปป์ไลน์)"
+    }
+    if value.hasPrefix("Server returned HTTP ") {
+        return "เซิร์ฟเวอร์ตอบกลับ HTTP " + String(value.dropFirst("Server returned HTTP ".count))
+    }
+    if value.hasPrefix("Could not save prewarm list: ") {
+        return "บันทึกรายการเตรียม Shader ไม่สำเร็จ: " + String(value.dropFirst("Could not save prewarm list: ".count))
     }
     if value.hasPrefix("Update failed: ") {
         return "อัปเดตไม่สำเร็จ: " + String(value.dropFirst("Update failed: ".count))
