@@ -151,5 +151,25 @@ class Identity(unittest.TestCase):
             self.assertTrue(Path(str(dst) + '.inputs.json').is_file())
 
 
+    def test_romfs_source_rejects_fifo_special_files(self):
+        import os
+        if not hasattr(os, 'mkfifo'):
+            self.skipTest('FIFO creation is unavailable on this platform')
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / 'root'
+            root.mkdir()
+            fifo = root / 'stream.fifo'
+            try:
+                os.mkfifo(fifo)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f'FIFO creation is unavailable: {exc}')
+            with self.assertRaisesRegex(ValueError, 'non-regular file'):
+                image.entries(root)
+            dst = Path(t) / 'romfs.img'
+            with self.assertRaisesRegex(ValueError, 'non-regular file'):
+                image.pack(root, dst)
+            self.assertFalse(dst.exists())
+
+
 if __name__ == '__main__':
     unittest.main()
