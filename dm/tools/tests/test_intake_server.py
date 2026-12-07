@@ -369,12 +369,15 @@ class IntakeApiTests(unittest.TestCase):
         SERVER.save_state(folder, {
             "created_at": 1, "updated_at": 1, "status": "uploading",
         })
-        SERVER.ACTIVE_WRITES.add(folder.name)
+        SERVER.ACTIVE_WRITES[folder.name] = 2
         try:
             self.assertEqual(SERVER.cleanup_expired(now=1 + SERVER.TTL + 10), 0)
             self.assertTrue(folder.exists())
+            SERVER.ACTIVE_WRITES[folder.name] -= 1
+            self.assertEqual(SERVER.cleanup_expired(now=1 + SERVER.TTL + 10), 0)
+            self.assertTrue(folder.exists())
         finally:
-            SERVER.ACTIVE_WRITES.discard(folder.name)
+            SERVER.ACTIVE_WRITES.pop(folder.name, None)
         self.assertEqual(SERVER.cleanup_expired(now=1 + SERVER.TTL + 10), 1)
         self.assertFalse(folder.exists())
 
