@@ -345,5 +345,25 @@ class LauncherThaiTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.main)
 
+
+    def test_direct_swiftui_literals_are_not_english_only(self):
+        import re
+        paths = (
+            IOS / "Launcher.swift",
+            IOS / "LauncherRow.swift",
+            IOS / "PrewarmUpload.swift",
+            IOS / "GameMenu.swift",
+        )
+        pattern = re.compile(r'\b(?:Text|Button|Section|Label)\s*\(\s*"((?:[^"\\]|\\.)*)"')
+        untranslated = []
+        for path in paths:
+            source = path.read_text()
+            for match in pattern.finditer(source):
+                value = match.group(1)
+                if re.search(r"[A-Za-z]", value) and not re.search(r"[\u0E00-\u0E7F]", value):
+                    line = source.count("\n", 0, match.start()) + 1
+                    untranslated.append(f"{path.name}:{line}: {value}")
+        self.assertEqual([], untranslated, "English-only SwiftUI literals must use Thai text or dmThai(...)")
+
 if __name__ == "__main__":
     unittest.main()
