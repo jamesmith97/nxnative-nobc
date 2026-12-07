@@ -140,9 +140,11 @@ def scan(dump):
     dlc_root = dump / 'dlc'
     if dlc_root.is_symlink():
         raise Error(f'{dlc_root}: DLC root must not be a symlink')
-    for d in sorted(p for p in dlc_root.iterdir() if p.is_dir()) if dlc_root.is_dir() else []:
+    for d in sorted(dlc_root.iterdir()) if dlc_root.is_dir() else []:
         if d.is_symlink():
-            raise Error(f'{d}: DLC directory must not be a symlink')
+            raise Error(f'{d}: DLC source entries must not be symlinks')
+        if not d.is_dir():
+            continue
         if not re.fullmatch(r'[0-9a-fA-F]{16}', d.name):
             raise Error(f'{d}: DLC directory must be a 16-digit hexadecimal title ID')
         tid = int(d.name, 16)
@@ -154,10 +156,14 @@ def scan(dump):
         for child in sorted(d.iterdir()):
             if child.is_symlink():
                 raise Error(f'{child}: DLC source entries must not be symlinks')
-            if child.is_dir() and (child / 'romfs').exists():
-                if (child / 'romfs').is_symlink() or not (child / 'romfs').is_dir():
-                    raise Error(f'{child / "romfs"}: DLC RomFS must be a real directory')
-                nested.append(child / 'romfs')
+            if child.is_dir():
+                child_romfs = child / 'romfs'
+                if child_romfs.is_symlink():
+                    raise Error(f'{child_romfs}: DLC RomFS must be a real directory')
+                if child_romfs.exists():
+                    if not child_romfs.is_dir():
+                        raise Error(f'{child_romfs}: DLC RomFS must be a real directory')
+                    nested.append(child_romfs)
         direct = d / 'romfs'
         if direct.is_symlink():
             raise Error(f'{direct}: DLC RomFS must be a real directory')
