@@ -59,3 +59,8 @@ Run `NXNATIVE_CLEANUP_ONLY=1 python server.py` as a scheduled one-shot process u
 ## Storage and session guardrails
 
 The service limits active uploads with `NXNATIVE_MAX_ACTIVE_UPLOADS` (default 3) and preserves a free-space reserve with `NXNATIVE_MIN_FREE_BYTES` (default 2 GiB). Before creating a session, it rejects requests with HTTP 429 when the active-session cap is reached or HTTP 507 when the declared upload size plus reserve exceeds currently free disk space. These checks are single-process safeguards, not a substitute for platform-level volume quotas or multi-instance coordination. Configure limits for the actual persistent volume before deployment.
+
+
+### Strict preflight validation
+
+The intake API accepts only preflight methods in its explicit allowlist (GET, POST, PUT, OPTIONS) and request headers in its allowlist (Authorization, Content-Type, Content-Range). Unknown requested methods or headers receive HTTP 403 before the browser is told that the preflight is permitted.
