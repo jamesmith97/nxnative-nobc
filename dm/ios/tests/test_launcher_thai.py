@@ -159,5 +159,41 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertIn("Text(dmThai(r.unreadableMessage(here: \"iPhone\")))", (IOS / "Launcher.swift").read_text())
         self.assertIn("Text(dmThai(r.missingMessage(here: \"iPhone\")))", (IOS / "Launcher.swift").read_text())
 
+
+    def test_launcher_cloud_save_actions_are_thai(self):
+        launcher = (IOS / "Launcher.swift").read_text()
+        required = (
+            'Button("ยกเลิก", role: .cancel) {}',
+            'Button("ใช้ข้อมูลบันทึกใน iPhone เครื่องนี้")',
+            'Button("ลองอีกครั้ง")',
+            'Button("เล่นโดยไม่ส่งข้อมูล")',
+            'Text("กำลังตรวจสอบข้อมูลบันทึกบน iCloud…")',
+            'Button("เล่นโดยไม่ใช้ข้อมูลนี้")',
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, launcher)
+
+    def test_game_menu_fallback_labels_are_thai_and_payload_is_localized(self):
+        menu = (IOS / "GameMenu.swift").read_text()
+        required = (
+            'case .moreSettings: return "การตั้งค่าเพิ่มเติมอยู่ที่หน้าก่อนเริ่มเกม"',
+            'case .controllerLayout: return "รูปแบบปุ่มควบคุม"',
+            'case .tap: return "แตะ"',
+            'case .fixedSetting: return "กำหนดไว้ใน env.txt"',
+            'case .screenshot: return "ถ่ายภาพหน้าจอ"',
+            'return text.isEmpty ? label.english : dmThai(text)',
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, menu)
+        self.assertIn('UIAction(title: dmThai(s.label)', menu)
+        self.assertIn('dmThai(o[1])', menu)
+
+    def test_launcher_settings_model_has_no_untranslated_ui_literals(self):
+        settings = (IOS / "LauncherSettings.swift").read_text()
+        # LauncherSettings.swift is a model/persistence layer, not a SwiftUI view.
+        self.assertNotRegex(settings, r'\\b(?:Text|Button|Picker|Section|Label)\\s*\\(')
+
 if __name__ == "__main__":
     unittest.main()
