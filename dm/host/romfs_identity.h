@@ -58,27 +58,46 @@ static void romfs_id_field(char *dst, size_t cap, const char *v, size_t n) {
 // Parses the identity line in text (NUL-terminated). 1 when it has the magic, a size and an index.
 static int romfs_id_parse(const char *text, romfs_id *out) {
     memset(out, 0, sizeof *out);
-    if (strncmp(text, "DMROMFSID1", 10) || (text[10] != ' ' && text[10] != '\n' && text[10])) return 0;
-    int have = 0; const char *p = text + 10;
-    while (*p && *p != '\n') {
-        while (*p == ' ') p++;
-        const char *e = p; while (*e && *e != ' ' && *e != '\n') e++;
+    if (strncmp(text, "DMROMFSID1 ", 11)) return 0;
+    unsigned have = 0; const char *p = text + 11;
+    while (*p && *p != '\\n') {
+        const char *e = p; while (*e && *e != ' ' && *e != '\\n') e++;
         const char *eq = memchr(p, '=', (size_t)(e - p));
-        if (eq) {
-            size_t kn = (size_t)(eq - p), vn = (size_t)(e - eq - 1); const char *v = eq + 1; char num[24];
-            if (kn == 5 && !strncmp(p, "title", 5)) romfs_id_field(out->title, sizeof out->title, v, vn);
-            else if (kn == 7 && !strncmp(p, "version", 7)) romfs_id_field(out->version, sizeof out->version, v, vn);
-            else if (kn == 5 && !strncmp(p, "build", 5)) romfs_id_field(out->build, sizeof out->build, v, vn);
-            else if ((kn == 4 && !strncmp(p, "size", 4)) || (kn == 5 && !strncmp(p, "index", 5))) {
-                romfs_id_field(num, sizeof num, v, vn); char *end; int hex = kn == 5; errno = 0;
-                unsigned long long x = strtoull(num, &end, hex ? 16 : 10);
-                if (!vn || *end || errno) return 0;
-                if (hex) { out->index = x; have |= 2; } else { out->size = x; have |= 1; }
-            }
-        }
+        if (!eq || eq == p || eq + 1 == e) return 0;
+        size_t kn = (size_t)(eq - p), vn = (size_t)(e - eq - 1);
+        const char *v = eq + 1; unsigned bit = 0;
+        if (kn == 5 && !memcmp(p, "title", 5)) {
+            bit = 1u; if (vn >= sizeof out->title) return 0;
+            romfs_id_field(out->title, sizeof out->title, v, vn);
+        } else if (kn == 7 && !memcmp(p, "version", 7)) {
+            bit = 2u; if (vn >= sizeof out->version) return 0;
+            romfs_id_field(out->version, sizeof out->version, v, vn);
+        } else if (kn == 5 && !memcmp(p, "build", 5)) {
+            bit = 4u; if (vn >= sizeof out->build) return 0;
+            romfs_id_field(out->build, sizeof out->build, v, vn);
+        } else if (kn == 4 && !memcmp(p, "size", 4)) {
+            bit = 8u;
+            if (vn >= 24) return 0;
+            for (size_t i = 0; i < vn; i++) if (v[i] < '0' || v[i] > '9') return 0;
+            char num[24]; romfs_id_field(num, sizeof num, v, vn);
+            char *last; errno = 0; unsigned long long x = strtoull(num, &last, 10);
+            if (errno || *last || !x) return 0;
+            out->size = (uint64_t)x;
+        } else if (kn == 5 && !memcmp(p, "index", 5)) {
+            bit = 16u; if (vn != 16) return 0;
+            for (size_t i = 0; i < vn; i++) if (!((v[i] >= '0' && v[i] <= '9') || (v[i] >= 'a' && v[i] <= 'f'))) return 0;
+            char num[24]; romfs_id_field(num, sizeof num, v, vn);
+            char *last; errno = 0; unsigned long long x = strtoull(num, &last, 16);
+            if (errno || *last) return 0;
+            out->index = (uint64_t)x;
+        } else return 0;
+        if (have & bit) return 0;
+        have |= bit;
         p = e;
+        if (*p == ' ') { p++; if (!*p || *p == ' ' || *p == '\\n') return 0; }
+        else if (*p && *p != '\\n') return 0;
     }
-    return have == 3;
+    return have == 31u;
 }
 static int romfs_id_same(const romfs_id *a, const romfs_id *b) { return a->size == b->size && a->index == b->index; }
 __attribute__((unused)) static void romfs_id_text(const romfs_id *x, char *buf, size_t cap) {   // the line romfs_id_parse reads (without the newline)
