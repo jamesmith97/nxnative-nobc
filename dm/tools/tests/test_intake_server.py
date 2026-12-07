@@ -198,5 +198,44 @@ class IntakeApiTests(unittest.TestCase):
                          b"{}", "POST", {"Content-Type": "application/json"})
 
 
+    def test_rejects_missing_or_invalid_bearer_token(self):
+        for token in ("", "Bearer wrong-token"):
+            with self.subTest(token=token):
+                req = Request(self.base + "/health", headers={
+                    "Authorization": token,
+                    "Origin": "https://example.test",
+                })
+                with self.assertRaises(HTTPError) as caught:
+                    urlopen(req, timeout=5)
+                self.assertEqual(caught.exception.code, 401)
+
+    def test_rejects_out_of_order_chunk_without_acknowledging_bytes(self):
+        payload = b"range-check"
+        manifest = {
+            "schema": 1,
+            "files": [{
+                "name": "one-piece.nsp",
+                "size_bytes": len(payload),
+                "sha256": None,
+                "hash_status": "pending_server_verification",
+            }],
+        }
+        _, created = self.request("/v1/uploads", json.dumps(manifest).encode(), "POST",
+                                  {"Content-Type": "application/json"})
+        upload_id = created["upload_id"]
+        with self.assertRaises(HTTPError) as caught:
+            self.request(
+                "/v1/uploads/" + upload_id + "/files/0",
+                payload[:4],
+                "PUT",
+                {"Content-Range": "bytes 4-7/" + str(len(payload))},
+            )
+        self.assertEqual(caught.exception.code, 400)
+        state = SERVER.read_state(SERVER.folder_for(upload_id))
+        self.assertEqual(state["files"][0]["received"], 0)
+        self.assertFalse(state["files"][0]["complete"])
+        part = SERVER.folder_for(upload_id) / "file-0.part"
+        self.assertFalse(part.exists())
+
 if __name__ == "__main__":
     unittest.main()
