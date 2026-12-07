@@ -81,12 +81,39 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertIn('value.hasPrefix("Could not save prewarm list: ")', self.row)
         self.assertIn('value.hasPrefix("Update failed: ")', self.row)
 
+    def test_all_static_game_setting_labels_and_options_have_thai_mappings(self):
+        import re
+        settings = (REPO / "dm/games/settings.tsv").read_text().splitlines()
+        keys = set(re.findall(r'"([^"]+)"\s*:', self.row))
+        rows = [line.split("\t") for line in settings if line and not line.startswith("#")]
+        missing = []
+        for fields in rows:
+            for index in (5, 6, 7):
+                if index < len(fields) and fields[index] and fields[index] not in keys:
+                    missing.append(fields[index])
+            if len(fields) > 2 and fields[2] not in ("", "-", "languages"):
+                for option in fields[2].split(","):
+                    if "=" not in option:
+                        continue
+                    label = option.split("=", 1)[1].split("?", 1)[0]
+                    if label and label not in keys:
+                        missing.append(label)
+        self.assertEqual([], sorted(set(missing)), "settings.tsv contains untranslated labels/options")
+
     def test_cloud_save_footer_localizes_dynamic_notes(self):
         launcher = (IOS / "Launcher.swift").read_text()
         self.assertIn("Text(dmThai(note.isEmpty", launcher)
         self.assertIn('cloudNote = "Saved. The game uses this folder when you press Play."', launcher)
         self.assertIn('cloudNote = "That folder could not be remembered — try a different one."', launcher)
         self.assertIn('cloudNote = "That folder could not be opened — try a different one."', launcher)
+        self.assertIn('cloudNote = "The folder you chose before is no longer readable. Please choose it again."', launcher)
+        for phrase in (
+            "Saved. The game uses this folder when you press Play.",
+            "That folder could not be remembered — try a different one.",
+            "That folder could not be opened — try a different one.",
+            "The folder you chose before is no longer readable. Please choose it again.",
+        ):
+            self.assertIn(f'"{phrase}":', self.row)
 
 if __name__ == "__main__":
     unittest.main()
