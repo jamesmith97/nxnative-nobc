@@ -76,6 +76,17 @@ class Scan(Base):
         d = self.dump.parent / 'alone'; version(d / 'base')
         self.assertEqual(pack_dump.scan(d), (TID, {}, {}))
 
+    def test_update_folder_version_must_be_canonical_positive_decimal(self):
+        alias = self.dump / 'updates' / f'0{VER}'
+        version(alias, main=b'alias code')
+        with self.assertRaisesRegex(pack_dump.Error, 'canonical positive decimal version'):
+            pack_dump.scan(self.dump)
+        shutil.rmtree(alias)
+        zero = self.dump / 'updates' / '0'
+        version(zero, main=b'zero code')
+        with self.assertRaisesRegex(pack_dump.Error, 'canonical positive decimal version'):
+            pack_dump.scan(self.dump)
+
     def test_update_romfs_alone(self):   # the update's RomFS is whole, so a dump may leave the base's out; only packing the base itself then fails
         d = self.dump.parent / 'slim'; version(d / 'base'); version(d / f'updates/{VER}', main=b'new code', marker='new')
         shutil.rmtree(d / 'base/romfs')
