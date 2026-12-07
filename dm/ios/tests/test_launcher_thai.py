@@ -224,7 +224,7 @@ class LauncherThaiTests(unittest.TestCase):
     def test_ios_runtime_alerts_notifications_and_save_errors_are_thai(self):
         runtime = (IOS / "front_ios.m").read_text()
         required = (
-            "ไฟล์เกมใช้งานไม่ได้\\\\n%s",
+            "ไฟล์เกมใช้งานไม่ได้\\n%s",
             "ไม่พบไฟล์เกม",
             "อุปกรณ์นี้ไม่รองรับ",
             "เลือกผู้เล่น",
@@ -246,7 +246,7 @@ class LauncherThaiTests(unittest.TestCase):
 
 
     def test_gamepad_menu_accessibility_label_is_thai(self):
-        gamepad = (IOS / "Sources" / "DmGamepad.m").read_text()
+        gamepad = (IOS / "DmGamepad.m").read_text()
         self.assertIn('_menu.accessibilityLabel = @"เมนู";', gamepad)
         self.assertNotIn('_menu.accessibilityLabel = @"Menu";', gamepad)
 
