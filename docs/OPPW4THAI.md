@@ -139,3 +139,12 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - GitHub Actions dispatch is not exposed through the connected GitHub actions available in this session. The latest head's push/pull_request run queries previously returned zero runs; no test is reported as passing until GitHub Actions reports a completed successful run.
 - PR #1 remains Open / Draft. No ONE PIECE source or reference IPA bytes are available for survey; no title ID or package relationships are asserted. No IPA build, signing, installation or merge was started.
 
+### Automatic intake quota reclamation (2026-12-08)
+
+- Added an automatic `cleanup_expired()` pass to upload creation, before active-session and disk-reserve quota checks. Expired upload folders no longer remain counted against the active-session cap until an operator separately runs the cleanup command.
+- Added `test_create_upload_reclaims_expired_session_before_active_limit_check`: with the active-session cap set to one, an expired stale session is reclaimed and a new upload can be created.
+- Updated `docs/intake-api.md` to document automatic reclamation on new upload creation.
+- Commits: `4b91c3e` (server cleanup), `284de67` (regression test), `bc2c5e5` (API documentation).
+- Re-fetched all three changed files at PR head `bc2c5e5a048c703703edafa4490f2556de81fb29` and confirmed the code, test and documentation are present. GitHub currently reports no push runs, pull-request runs or combined status for that head; this is not a passing CI result.
+- PR #1 remains open and Draft. No ONE PIECE source package or reference IPA has been supplied in the current conversation files (only the project screenshot is attached), so game metadata survey remains blocked. No IPA build, signing, installation or merge was started.
+
