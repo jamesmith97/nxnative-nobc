@@ -158,3 +158,13 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Re-fetched server, regression test and API documentation at the current PR head and confirmed the code paths and test are present. GitHub reports no push or pull-request workflow runs and no combined status for this head; CI is still pending and must not be described as passing.
 - PR #1 remains Open / Draft and unmerged. No ONE PIECE Japan source package or reference IPA bytes are available for source survey; no title ID, base/update/DLC relationship or profile is asserted. No IPA build, signing, installation or merge was started.
 
+### Concurrent chunk-write cleanup protection (2026-12-08)
+
+- Prevented expiry cleanup from deleting a session while a chunk request is streaming its body into a temporary file.
+- Active chunk writes are tracked per upload ID with a reference count, not a boolean/set. This matters when two requests for the same upload overlap: completion of the first request must not unregister the second request.
+- Cleanup skips an upload ID while its active-write count is nonzero. The registry is process-local, consistent with the documented single-instance intake service; it is not a multi-process coordination mechanism.
+- Added regression coverage for two overlapping writes: cleanup must retain the expired session while the count is two and still retain it after the count falls to one; it may remove it only after the final write ends.
+- Commits: `04f00e5` (active-write guard), `5088433` (cleanup test), `855785a` (reference-count implementation), `0b115ec` (overlap regression), `4e7fe1a` (API documentation).
+- Latest source/test/docs were re-fetched and inspected. GitHub still reports zero push runs, zero pull-request runs, and no combined status for the current head; this code is committed but not yet runtime-tested by CI.
+- PR #1 remains Open / Draft and unmerged. Source survey and IPA packaging remain gated on verified game/reference-IPA bytes and successful CI.
+
