@@ -159,9 +159,12 @@ def pack_version(src, app, out, say=print):   # one version's folder (base/ or u
 def pack_dlc(app, dlc, aoc, say=print, *, aoc_base=None):   # {DLC title ID: its RomFS folder} → aoc/<index>.img; images of DLC no longer in the folder go
     base = (app & ~0xFFF) + 0x1000 if aoc_base is None else aoc_base
     want = {f'{tid - base}.img': roms for tid, roms in dlc.items()}
-    if aoc.is_dir():
+    if aoc.is_dir() and not aoc.is_symlink():
+        # Retire only generated DLC images and their packer sidecars; leave user files
+        # and directories in the shared AOC folder untouched.
         for f in aoc.iterdir():
-            if f.name.removesuffix('.inputs.json') not in want: f.unlink()
+            if re.fullmatch(r'[0-9]+\\.img(?:\\.inputs\\.json)?', f.name) and f.name.removesuffix('.inputs.json') not in want:
+                _remove_entry(f)
     for name, roms in want.items(): pack(roms, aoc / name, say)
 
 
