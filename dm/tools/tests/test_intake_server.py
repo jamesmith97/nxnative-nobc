@@ -315,5 +315,24 @@ class IntakeApiTests(unittest.TestCase):
         self.assertEqual(state["status"], "integrity_verified")
         self.assertEqual(state["verified_files"][0]["sha256"], hashlib.sha256(payload).hexdigest())
 
+
+    def test_cleanup_expired_uses_explicit_zero_timestamp(self):
+        folder = SERVER.folder_for("a" * 32)
+        folder.mkdir()
+        SERVER.save_state(folder, {"created_at": 0, "status": "uploading"})
+        removed = SERVER.cleanup_expired(now=SERVER.TTL + 1)
+        self.assertEqual(removed, 1)
+        self.assertFalse(folder.exists())
+
+    def test_cleanup_keeps_unexpired_upload(self):
+        folder = SERVER.folder_for("b" * 32)
+        folder.mkdir()
+        SERVER.save_state(folder, {"created_at": 100, "status": "uploading"})
+        removed = SERVER.cleanup_expired(now=100 + SERVER.TTL - 1)
+        self.assertEqual(removed, 0)
+        self.assertTrue(folder.exists())
+        import shutil
+        shutil.rmtree(folder)
+
 if __name__ == "__main__":
     unittest.main()
