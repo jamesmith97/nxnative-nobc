@@ -171,5 +171,20 @@ class Identity(unittest.TestCase):
             self.assertFalse(dst.exists())
 
 
+    def test_copy_file_rejects_fifo_without_blocking(self):
+        import io
+        import os
+        if not hasattr(os, 'mkfifo'):
+            self.skipTest('FIFO creation is unavailable on this platform')
+        with tempfile.TemporaryDirectory() as t:
+            fifo = Path(t) / 'stream.fifo'
+            try:
+                os.mkfifo(fifo)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f'FIFO creation is unavailable: {exc}')
+            with self.assertRaisesRegex(ValueError, 'not a regular file'):
+                image.copy_file(fifo, io.BytesIO())
+
+
 if __name__ == '__main__':
     unittest.main()
