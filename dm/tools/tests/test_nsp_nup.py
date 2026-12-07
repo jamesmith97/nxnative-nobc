@@ -521,6 +521,19 @@ class ImageReuse(Base):
 
 
 class Pack(Base):
+    def test_dlc_pruning_preserves_directories_named_like_generated_images(self):
+        from types import SimpleNamespace
+        aoc = self.out() / 'aoc'
+        aoc.mkdir(parents=True)
+        keep = aoc / '7.img'
+        keep.mkdir()
+        (keep / 'user-data').write_text('preserve')
+        stale = aoc / '8.img'
+        stale.write_bytes(b'old generated image')
+        pack_nup.pack_dlc(SimpleNamespace(aoc_base=None), TID, {}, aoc, say=lambda s: None)
+        self.assertEqual((keep / 'user-data').read_text(), 'preserve')
+        self.assertFalse(stale.exists())
+
     def test_display_label_is_numeric_and_belongs_to_the_package(self):
         labels = [(b'1.1.1', '1.1.1'), (b'v1.8.0', '1.8.0'), (b'2.1', '2.1'), (b'4', '4'),
                   (b'', ''), (b'1.8.0 beta', ''), (b'1.2.3.4', ''), ('١.٢.٣'.encode(), ''),
