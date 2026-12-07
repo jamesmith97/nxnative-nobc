@@ -275,8 +275,8 @@ struct PrewarmUploadSetting: View {
         if PrewarmUpload.available {
             Toggle(isOn: Binding(get: { enabled }, set: { PrewarmUpload.setEnabled($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(PrewarmUpload.label)
-                    Text(PrewarmUpload.detail).font(.caption).foregroundStyle(.secondary)
+                    Text(dmThai(PrewarmUpload.label))
+                    Text(dmThai(PrewarmUpload.detail)).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
