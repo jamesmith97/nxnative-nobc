@@ -102,9 +102,23 @@ class Handler(BaseHTTPRequestHandler):
         if origin not in ORIGINS:
             respond(self, 403, {"error": "origin_not_allowed"})
             return
+        allowed_methods = {"GET", "POST", "PUT", "OPTIONS"}
+        requested_method = self.headers.get("Access-Control-Request-Method", "").upper()
+        if requested_method and requested_method not in allowed_methods:
+            respond(self, 403, {"error": "preflight_method_not_allowed"})
+            return
+        allowed_headers = {"authorization", "content-type", "content-range"}
+        requested_headers = {
+            value.strip().lower()
+            for value in self.headers.get("Access-Control-Request-Headers", "").split(",")
+            if value.strip()
+        }
+        if not requested_headers.issubset(allowed_headers):
+            respond(self, 403, {"error": "preflight_header_not_allowed"})
+            return
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", origin)
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", ", ".join(sorted(allowed_methods)))
         self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Content-Range")
         self.send_header("Access-Control-Max-Age", "600")
         self.send_header("Vary", "Origin")
