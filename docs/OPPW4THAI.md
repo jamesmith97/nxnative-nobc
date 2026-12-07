@@ -168,3 +168,11 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Latest source/test/docs were re-fetched and inspected. GitHub still reports zero push runs, zero pull-request runs, and no combined status for the current head; this code is committed but not yet runtime-tested by CI.
 - PR #1 remains Open / Draft and unmerged. Source survey and IPA packaging remain gated on verified game/reference-IPA bytes and successful CI.
 
+### Source manifest schema type hardening (2026-12-08)
+
+- Security review found Python's `bool` is a subclass of `int`, so the previous `schema != 1` comparison accepted JSON `true` as schema version 1.
+- Updated `validate_source_manifest.py` to explicitly reject boolean schema values before comparing the version.
+- Added `test_rejects_boolean_schema` to `dm/tools/tests/test_source_manifest.py`; the existing positive schema-1 coverage remains unchanged.
+- Commits: `9763887` (strict schema type check), `bdbd045` (regression test).
+- Files are committed to the PR branch. CI/runtime test result remains unverified until a GitHub Actions run reports completion; no run is claimed as passing.
+
