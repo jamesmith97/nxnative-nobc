@@ -221,6 +221,9 @@ class Handler(BaseHTTPRequestHandler):
                 state = read_state(folder)
                 if state["status"] != "uploading":
                     raise ValueError("upload is not writable")
+                index = int(raw_index)
+                if index >= len(state["manifest"]["files"]):
+                    raise ValueError("file index is outside the upload manifest")
                 ACTIVE_WRITES[upload_id] = ACTIVE_WRITES.get(upload_id, 0) + 1
                 write_registered = True
             start, end, total = self.parse_range()
