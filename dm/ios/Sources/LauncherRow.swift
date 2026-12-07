@@ -75,7 +75,7 @@ func dmThai(_ value: String) -> String {
         "That folder could not be remembered — try a different one.":"ไม่สามารถจดจำโฟลเดอร์นี้ได้ โปรดลองเลือกโฟลเดอร์อื่น",
         "That folder could not be opened — try a different one.":"ไม่สามารถเปิดโฟลเดอร์นี้ได้ โปรดลองเลือกโฟลเดอร์อื่น",
         "The folder you chose before is no longer readable. Please choose it again.":"ไม่สามารถอ่านโฟลเดอร์ที่เลือกไว้ก่อนหน้านี้แล้ว โปรดเลือกโฟลเดอร์อีกครั้ง",
-        "Choose a user":"เลือกผู้เล่น","Choose who will play. Each user keeps separate progress.":"เลือกผู้เล่น แต่ละคนจะมีข้อมูลความคืบหน้าแยกกัน",
+
         "Add user":"เพิ่มผู้เล่น","Skip":"ข้าม","Save failed":"บันทึกไม่สำเร็จ"
     ]
     if let translated = exact0[value] { return translated }
