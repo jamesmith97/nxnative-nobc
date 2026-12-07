@@ -109,6 +109,16 @@ func dmThai(_ value: String) -> String {
         let count = String(value.dropFirst("Downloaded list active (".count).dropLast(" pipelines).".count))
         return "เปิดใช้รายการที่ดาวน์โหลดแล้ว (" + count + " ไปป์ไลน์)"
     }
+    if value.hasPrefix("This iPhone's: ") {
+        return "ข้อมูลบันทึกใน iPhone: " + String(value.dropFirst("This iPhone's: ".count))
+    }
+    if value.hasPrefix("The "), let marker = value.range(of: "'s in iCloud: ") {
+        let device = String(value[value.index(value.startIndex, offsetBy: 4)..<marker.lowerBound])
+        let detail = String(value[marker.upperBound...])
+        let thaiDevice = device == "iPhone" ? "iPhone" : (device == "iPad" ? "iPad" : (device == "Mac" ? "Mac" : device))
+        return "ข้อมูลบันทึกใน iCloud จาก " + thaiDevice + ": " + detail
+    }
+    if value.hasPrefix("Send This iPhone's Save") { return "ส่งข้อมูลบันทึกจาก iPhone เครื่องนี้" }
     if value.hasPrefix("Version ") { return "เวอร์ชัน " + String(value.dropFirst("Version ".count)) }
     return value
 }
