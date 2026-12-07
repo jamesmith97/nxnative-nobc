@@ -51,6 +51,13 @@ class LauncherThaiTests(unittest.TestCase):
             duplicates = sorted({key for key in keys if keys.count(key) > 1})
             self.assertEqual([], duplicates, f"duplicate keys in exact{index}")
 
+    def test_dynamic_cloud_save_labels_are_translated(self):
+        self.assertIn('value.hasPrefix("This iPhone\'s: ")', self.row)
+        self.assertIn('value.range(of: "\'s in iCloud: ")', self.row)
+        self.assertIn('"ข้อมูลบันทึกใน iPhone: "', self.row)
+        self.assertIn('"ข้อมูลบันทึกใน iCloud จาก "', self.row)
+        self.assertIn('value.hasPrefix("Send This iPhone\'s Save")', self.row)
+
     def test_runtime_game_menu_payload_is_translated(self):
         self.assertIn("text.isEmpty ? label.english : dmThai(text)", self.menu)
 
