@@ -66,6 +66,10 @@ class SourceManifestTests(unittest.TestCase):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 1, "files": []})
 
+    def test_rejects_boolean_schema(self):
+        with self.assertRaises(MODULE.ManifestError):
+            MODULE.validate_manifest({"schema": True, "files": [row()]})
+
     def test_rejects_boolean_size(self):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 1, "files": [row(size_bytes=True)]})
