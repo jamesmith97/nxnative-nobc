@@ -240,6 +240,9 @@ class LauncherThaiTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, runtime)
         self.assertIn('NSString *title = [NSString stringWithFormat:@"%s (ผู้ใช้ %d)%s", users[i].nickname, slot + 1, users[i].open ? " - กำลังใช้งาน" : ""];', runtime)
+        self.assertIn('l.text = @"-- เฟรม/วิ";', runtime)
+        self.assertIn('@"%.0f เฟรม/วิ"', runtime)
+        self.assertNotIn('@"%.0f fps"', runtime)
         self.assertNotIn('(user %d)', runtime)
         self.assertNotIn(' - in use', runtime)
         self.assertNotIn('@"Choose a user"', runtime)
