@@ -124,6 +124,35 @@ class IntakeApiTests(unittest.TestCase):
         finally:
             vars(SERVER)["MAX_ACTIVE_UPLOADS"] = previous
 
+    def test_create_upload_reclaims_expired_session_before_active_limit_check(self):
+        stale = SERVER.folder_for("d" * 32)
+        stale.mkdir()
+        SERVER.save_state(stale, {
+            "created_at": 1,
+            "updated_at": 1,
+            "status": "uploading",
+            "manifest": {"files": []},
+            "files": [],
+        })
+        manifest = {"schema": 1, "files": [{
+            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+            "hash_status": "pending_server_verification",
+        }]}
+        previous = vars(SERVER)["MAX_ACTIVE_UPLOADS"]
+        vars(SERVER)["MAX_ACTIVE_UPLOADS"] = 1
+        try:
+            _, created = self.request(
+                "/v1/uploads", json.dumps(manifest).encode(), "POST",
+                {"Content-Type": "application/json"},
+            )
+            self.assertFalse(stale.exists())
+            self.assertTrue(SERVER.folder_for(created["upload_id"]).exists())
+        finally:
+            vars(SERVER)["MAX_ACTIVE_UPLOADS"] = previous
+            if stale.exists():
+                import shutil
+                shutil.rmtree(stale)
+
     def test_rejects_session_without_storage_reserve(self):
         manifest = {"schema": 1, "files": [{
             "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
