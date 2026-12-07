@@ -330,5 +330,20 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertNotIn('"the bookmark does not resolve again"', self.cloud)
         self.assertNotIn('"no bookmark data"', self.cloud)
 
+
+    def test_main_boot_diagnostics_are_thai_and_preserve_format_tokens(self):
+        required = (
+            "[RED] boot: ไฟล์ภาพ RomFS %s ไม่ถูกต้อง (errno=%d); กำลังลองใช้โฟลเดอร์แทน",
+            "[RED] boot: Documents/%s ไม่ใช่ไฟล์ภาพเกมที่บิลด์นี้ต้องใช้ (ผลตรวจสอบ %d); จะไม่ใช้ไฟล์นี้",
+            "boot: ย้าย Documents/romfs ไปไว้ชั่วคราวเพื่อรอลบ (ใช้ Documents/%s แทน)",
+            "boot: โหลด DLC จาก %s",
+            "[RED] boot: ไม่พบโปรแกรม %d ในแอปนี้; จะใช้โปรแกรม 0 แทน",
+            "boot: โปรแกรม %d จาก %s (พารามิเตอร์เริ่มต้น %zu ไบต์)",
+            "boot: ไฟล์เกม %s",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.main)
+
 if __name__ == "__main__":
     unittest.main()
