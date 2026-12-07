@@ -153,8 +153,30 @@ class IntakeApiTests(unittest.TestCase):
             "Authorization": "Bearer " + SERVER.TOKEN,
             "Origin": "https://attacker.invalid",
         })
-        with self.assertRaises(HTTPError):
+        with self.assertRaises(HTTPError) as caught:
             urlopen(req, timeout=5)
+        self.assertEqual(caught.exception.code, 403)
+
+    def test_allowed_origin_preflight_is_scoped_to_expected_methods_and_headers(self):
+        req = Request(self.base + "/v1/uploads", headers={
+            "Origin": "https://example.test",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "Authorization, Content-Range",
+        }, method="OPTIONS")
+        with urlopen(req, timeout=5) as response:
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), "https://example.test")
+            self.assertEqual(response.headers.get("Access-Control-Allow-Methods"), "GET, POST, PUT, OPTIONS")
+            self.assertIn("Content-Range", response.headers.get("Access-Control-Allow-Headers", ""))
+
+    def test_rejects_disallowed_origin_preflight(self):
+        req = Request(self.base + "/v1/uploads", headers={
+            "Origin": "https://attacker.invalid",
+            "Access-Control-Request-Method": "PUT",
+        }, method="OPTIONS")
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(req, timeout=5)
+        self.assertEqual(caught.exception.code, 403)
 
 
     def test_rejects_hash_mismatch_at_finalize(self):
@@ -236,6 +258,43 @@ class IntakeApiTests(unittest.TestCase):
         self.assertFalse(state["files"][0]["complete"])
         part = SERVER.folder_for(upload_id) / "file-0.part"
         self.assertFalse(part.exists())
+
+    def test_finalized_upload_cannot_be_reopened_or_modified(self):
+        payload = b"finalized-source"
+        manifest = {
+            "schema": 1,
+            "files": [{
+                "name": "one-piece.nsp",
+                "size_bytes": len(payload),
+                "sha256": None,
+                "hash_status": "pending_server_verification",
+            }],
+        }
+        _, created = self.request("/v1/uploads", json.dumps(manifest).encode(), "POST",
+                                  {"Content-Type": "application/json"})
+        upload_id = created["upload_id"]
+        _, chunk = self.request(
+            "/v1/uploads/" + upload_id + "/files/0",
+            payload,
+            "PUT",
+            {"Content-Range": "bytes 0-" + str(len(payload) - 1) + "/" + str(len(payload))},
+        )
+        self.assertTrue(chunk["complete"])
+        _, finalized = self.request("/v1/uploads/" + upload_id + "/finalize", b"{}", "POST",
+                                    {"Content-Type": "application/json"})
+        self.assertTrue(finalized["integrity_verified"])
+        cases = (
+            ("/v1/uploads/" + upload_id + "/finalize", b"{}", "POST", {"Content-Type": "application/json"}),
+            ("/v1/uploads/" + upload_id + "/files/0", b"x", "PUT", {"Content-Range": "bytes 0-0/1"}),
+        )
+        for path, data, method, headers in cases:
+            with self.subTest(path=path):
+                with self.assertRaises(HTTPError) as caught:
+                    self.request(path, data, method, headers)
+                self.assertEqual(caught.exception.code, 400)
+        state = SERVER.read_state(SERVER.folder_for(upload_id))
+        self.assertEqual(state["status"], "integrity_verified")
+        self.assertEqual(state["verified_files"][0]["sha256"], hashlib.sha256(payload).hexdigest())
 
 if __name__ == "__main__":
     unittest.main()
