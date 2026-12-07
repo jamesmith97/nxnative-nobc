@@ -165,6 +165,43 @@ class Scan(Base):
         finally:
             shutil.rmtree(external, ignore_errors=True)
 
+    def test_base_and_update_source_paths_reject_symlinks(self):
+        outside = self.dump.parent / 'outside-version'
+        version(outside)
+        base = self.dump / 'base'
+        saved = self.dump / 'base-original'
+        base.rename(saved)
+        try:
+            base.symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'game version source must be a real directory'):
+                pack_dump.scan(self.dump)
+            base.unlink()
+        finally:
+            saved.rename(base)
+
+        for component in ('exefs', 'romfs'):
+            real = base / component
+            moved = base / f'{component}-original'
+            real.rename(moved)
+            try:
+                real.symlink_to(outside / component, target_is_directory=True)
+                with self.assertRaisesRegex(pack_dump.Error, f'{component} must be a real directory'):
+                    pack_dump.scan(self.dump)
+            finally:
+                real.unlink(missing_ok=True)
+                moved.rename(real)
+
+        target = outside / 'romfs' / 'external.bin'
+        target.write_bytes(b'external')
+        link = base / 'romfs' / 'external-link'
+        try:
+            link.symlink_to(target)
+            with self.assertRaisesRegex(pack_dump.Error, 'game source entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+        finally:
+            link.unlink(missing_ok=True)
+            shutil.rmtree(outside, ignore_errors=True)
+
     def test_npdm_bounds_and_header_aci0_text(self):
         p = self.dump / 'test.npdm'
         with self.assertRaises(FileNotFoundError): pack_dump.program_id(p)
