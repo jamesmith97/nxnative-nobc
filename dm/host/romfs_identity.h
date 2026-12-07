@@ -102,7 +102,7 @@ __attribute__((unused)) static void romfs_id_message(int rc, const romfs_id *wan
                      : rc == ROMFS_ID_DIFFERENT ? "ไฟล์ภาพเกมบนอุปกรณ์นี้เป็นของเกมคนละเวอร์ชัน"
                      : "ไม่สามารถอ่านข้อมูลระบุตัวตนไฟล์เกมของแอปนี้ (romfs.id) ได้ โปรดติดตั้งแอปอีกครั้ง";
     int n = snprintf(buf, cap, "%s คาดว่าต้องใช้: %s.", what, w);
-    if (rc == ROMFS_ID_DIFFERENT && n > 0 && (size_t)n < cap) n += snprintf(buf + n, cap - (size_t)n, " Found: %" PRIu64 " bytes, index %016" PRIx64 ".", got->size, got->index);
+    if (rc == ROMFS_ID_DIFFERENT && n > 0 && (size_t)n < cap) n += snprintf(buf + n, cap - (size_t)n, " พบไฟล์: %" PRIu64 " ไบต์, index %016" PRIx64 ".", got->size, got->index);
     if (rc != ROMFS_ID_BAD && n > 0 && (size_t)n < cap)
         snprintf(buf + n, cap - (size_t)n, " บน Mac ให้รัน: scripts/push_romfs.sh <device UDID> %s <RomFS.img> (build_ipa_from_nsp.py จะแสดงคำสั่งทั้งหมด).", bundle_id);
 }
