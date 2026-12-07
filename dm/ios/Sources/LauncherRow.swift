@@ -63,6 +63,19 @@ func dmThai(_ value: String) -> String {
         "The first start waits a few minutes for it, once.":"การเปิดเกมครั้งแรกจะใช้เวลารอสักครู่เพื่อเตรียมข้อมูล ขั้นตอนนี้เกิดขึ้นครั้งเดียว",
         "กำหนดตอนเปิดเกม":"กำหนดเมื่อเริ่มเกม",
         "Choose a user":"เลือกผู้เล่น","Choose who will play. Each user keeps separate progress.":"เลือกผู้เล่น แต่ละคนจะมีข้อมูลความคืบหน้าแยกกัน",
+"Brighter picture on an HDR (EDR) screen. A brighter screen uses more power.":"ภาพสว่างขึ้นบนหน้าจอ HDR (EDR) โดยหน้าจอที่สว่างขึ้นจะใช้พลังงานมากขึ้น",
+        "Shows 60 frames a second while the game draws 30 by synthesizing a frame between each two presents. Less work and heat than 60 fps, with more input delay than real 60; fast motion can smear.":"แสดงผล 60 เฟรมต่อวินาทีด้วยการสร้างเฟรมแทรกระหว่างเฟรมจริง 30 เฟรม ใช้ภาระและความร้อนน้อยกว่า 60 fps จริง แต่เพิ่มความหน่วงอินพุตและอาจเกิดภาพเบลอเมื่อเคลื่อนไหวเร็ว",
+        "System Default":"ค่าเริ่มต้นของระบบ","Selected device unavailable":"อุปกรณ์ที่เลือกไม่พร้อมใช้งาน","Microphone input":"อินพุตไมโครโฟน",
+        "Advanced settings":"การตั้งค่าขั้นสูง","Show this window at launch":"แสดงหน้าต่างนี้เมื่อเปิดแอป","Expanded":"ขยายแล้ว","Collapsed":"ย่อแล้ว",
+        "Checking the cloud save…":"กำลังตรวจสอบข้อมูลบันทึกบน iCloud…","Waiting for iCloud to deliver this game's save.":"กำลังรอให้ iCloud ดาวน์โหลดข้อมูลบันทึกของเกมนี้",
+        "Play Without It":"เล่นโดยไม่ใช้ข้อมูลนี้","Play This Mac's Save":"ใช้ข้อมูลบันทึกใน Mac เครื่องนี้","Try Again":"ลองอีกครั้ง","Play Without Sending":"เล่นโดยไม่ส่งข้อมูล",
+        "Quit":"ออกจากเกม","Cancel":"ยกเลิก","Reset to tested defaults":"คืนค่าเริ่มต้นที่ทดสอบแล้ว",
+        "Choose a folder in iCloud Drive, and the same one in the Mac app's Cloud saves. The save comes in when the game starts and goes out after each save; a save that is replaced is kept in save-backups.":"เลือกโฟลเดอร์ใน iCloud Drive และเลือกโฟลเดอร์เดียวกันในส่วนบันทึกเกมบน iCloud ของแอป Mac ข้อมูลบันทึกจะถูกดาวน์โหลดเมื่อเริ่มเกมและอัปโหลดหลังบันทึกแต่ละครั้ง โดยข้อมูลที่ถูกแทนที่จะเก็บไว้ใน save-backups",
+        "Saved. The game uses this folder when you press Play.":"บันทึกแล้ว เกมจะใช้โฟลเดอร์นี้เมื่อคุณกดเริ่มเกม",
+        "That folder could not be remembered — try a different one.":"ไม่สามารถจดจำโฟลเดอร์นี้ได้ โปรดลองเลือกโฟลเดอร์อื่น",
+        "That folder could not be opened — try a different one.":"ไม่สามารถเปิดโฟลเดอร์นี้ได้ โปรดลองเลือกโฟลเดอร์อื่น",
+        "The folder you chose before is no longer readable. Please choose it again.":"ไม่สามารถอ่านโฟลเดอร์ที่เลือกไว้ก่อนหน้านี้แล้ว โปรดเลือกโฟลเดอร์อีกครั้ง",
+        "Choose a user":"เลือกผู้เล่น","Choose who will play. Each user keeps separate progress.":"เลือกผู้เล่น แต่ละคนจะมีข้อมูลความคืบหน้าแยกกัน",
         "Add user":"เพิ่มผู้เล่น","Skip":"ข้าม","Save failed":"บันทึกไม่สำเร็จ"
     ]
     if let translated = exact0[value] { return translated }
