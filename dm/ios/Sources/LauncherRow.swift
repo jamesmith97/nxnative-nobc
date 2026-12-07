@@ -8,8 +8,8 @@ import SwiftUI
 import Foundation
 
 func dmThai(_ value: String) -> String {
-    let exact: [String: String] = [
-        "Game":"เกม","Controls":"การควบคุม","Performance":"ประสิทธิภาพ",
+    let exact0: [String: String] = [
+"Game":"เกม","Controls":"การควบคุม","Performance":"ประสิทธิภาพ",
         "Frame rate":"อัตราเฟรม","Frame generation":"สร้างเฟรมแทรก","Dynamic resolution":"ความละเอียดแบบไดนามิก",
         "Render scale":"สเกลการเรนเดอร์","Console mode":"โหมดเครื่องเล่น","Docked":"โหมดเชื่อมต่อจอ","Handheld":"โหมดพกพา",
         "Auto":"อัตโนมัติ","TV resolution":"ความละเอียดทีวี","Upscaling":"เพิ่มความละเอียดภาพ","Standard":"มาตรฐาน",
@@ -21,6 +21,8 @@ func dmThai(_ value: String) -> String {
         "Press a button to join":"กดปุ่มเพื่อเข้าร่วม","Switch 2 controllers":"คอนโทรลเลอร์ Switch 2",
         "LAN play":"เล่นผ่านเครือข่าย LAN","Microphone":"ไมโครโฟน","Picture shape":"สัดส่วนภาพ",
         "Frame buffering":"บัฟเฟอร์เฟรม","Metal 4 pipelines":"ไปป์ไลน์ Metal 4","Pipeline prebuild":"เตรียมไปป์ไลน์ล่วงหน้า",
+    ]
+    let exact1: [String: String] = [
         "Encode thread":"เธรดเข้ารหัส","Hold frames when late":"คงเฟรมเมื่อเรนเดอร์ไม่ทัน","Performance HUD":"HUD ประสิทธิภาพ",
         "30 fps":"30 fps","40 fps":"40 fps","60 fps":"60 fps","120 fps":"120 fps",
         "720p":"720p","1080p":"1080p","1440p":"1440p","4K":"4K","BT.2446":"BT.2446",
@@ -33,6 +35,8 @@ func dmThai(_ value: String) -> String {
         "More settings on the start screen":"การตั้งค่าเพิ่มเติมอยู่ที่หน้าก่อนเริ่มเกม",
         "Controller layout":"รูปแบบปุ่มควบคุม","Tap":"แตะ","Set in env.txt":"กำหนดไว้ใน env.txt",
         "Take Screenshot":"ถ่ายภาพหน้าจอ","Cancel":"ยกเลิก","Try Again":"ลองอีกครั้ง",
+    ]
+    let exact2: [String: String] = [
         "Play Without It":"เล่นโดยไม่ใช้ข้อมูลนี้","Play Without Sending":"เล่นโดยไม่ส่งข้อมูล",
         "Play This iPhone's Save":"ใช้ข้อมูลบันทึกใน iPhone เครื่องนี้","Game files":"ไฟล์เกม",
         "MetalFX":"MetalFX","Game's HDR":"HDR ของเกม","2x":"2 เท่า","4x":"4 เท่า","8x":"8 เท่า","16x":"16 เท่า",
@@ -45,6 +49,8 @@ func dmThai(_ value: String) -> String {
         "Uses more GPU time and can increase heat.":"ใช้เวลาประมวลผล GPU มากขึ้นและอาจทำให้เครื่องร้อนขึ้น",
         "Sharper ground and walls seen at an angle. 16x costs little on a Mac.":"ทำให้พื้นผิวและกำแพงที่มองเฉียงคมชัดขึ้น ค่า 16x ใช้ทรัพยากรเพิ่มไม่มากบน Mac",
         "Fill crops the game's 16:9 picture to cover the screen. Health bars, subtitles or maps near the edges can be cut off. A full-screen picture without cropping needs a patch for each game.":"โหมดเต็มจอจะตัดภาพ 16:9 ของเกมเพื่อให้เต็มหน้าจอ แถบพลังชีวิต คำบรรยาย หรือแผนที่บริเวณขอบภาพอาจถูกตัด หากต้องการเต็มจอโดยไม่ตัดภาพ ต้องมีแพตช์เฉพาะเกม",
+    ]
+    let exact3: [String: String] = [
         "Tilt and gyro aiming; hold L3 and R3 for one second to recenter. Shaking works either way.":"ใช้การเอียงและไจโรในการเล็ง กด L3 และ R3 ค้างหนึ่งวินาทีเพื่อปรับจุดศูนย์กลาง การเขย่ายังใช้งานได้ทั้งสองโหมด",
         "Plays Joy-Con 2 and Pro Controller 2 over Bluetooth: hold Sync on one during the game to pair it (on iPhone and iPad, after each start). The system asks once for Bluetooth access.":"เชื่อมต่อ Joy-Con 2 และ Pro Controller 2 ผ่าน Bluetooth โดยกดปุ่ม Sync ระหว่างเล่นเพื่อจับคู่ (บน iPhone และ iPad ต้องจับคู่ใหม่หลังเปิดเกมแต่ละครั้ง) ระบบจะขออนุญาต Bluetooth หนึ่งครั้ง",
         "Finds other players on the same Wi-Fi. For Ethernet, enter peer addresses. The system asks for local network access when this is turned on. If a player does not appear, add their address.":"ค้นหาผู้เล่นอื่นในเครือข่าย Wi-Fi เดียวกัน หากใช้ Ethernet ให้กรอกที่อยู่ของผู้เล่น ระบบจะขออนุญาตเข้าถึงเครือข่ายภายในเมื่อเปิดใช้งาน หากไม่พบผู้เล่น ให้เพิ่มที่อยู่ด้วยตนเอง",
@@ -57,8 +63,11 @@ func dmThai(_ value: String) -> String {
         "Choose a user":"เลือกผู้เล่น","Choose who will play. Each user keeps separate progress.":"เลือกผู้เล่น แต่ละคนจะมีข้อมูลความคืบหน้าแยกกัน",
         "Add user":"เพิ่มผู้เล่น","Skip":"ข้าม","Save failed":"บันทึกไม่สำเร็จ"
     ]
-    if let translated = exact[value] { return translated }
-    if value.hasPrefix("Version ") { return "เวอร์ชัน " + value.dropFirst("Version ".count) }
+    if let translated = exact0[value] { return translated }
+    if let translated = exact1[value] { return translated }
+    if let translated = exact2[value] { return translated }
+    if let translated = exact3[value] { return translated }
+    if value.hasPrefix("Version ") { return "เวอร์ชัน " + String(value.dropFirst("Version ".count)) }
     return value
 }
 
