@@ -3,6 +3,7 @@
 #include "hle.h"
 #include "net_socket.h"
 #include <dirent.h>
+#include <sys/stat.h>
 
 // ---------- aoc add-on content (the DLC NSPs in the player's folder) / ec shop (excluded) ----------
 // Owned add-on content indices (ascending), fixed at the first query:
@@ -25,7 +26,7 @@ static void aoc_load(void) {
             char *end; long i = strtol(ent->d_name, &end, 10);
             if (ent->d_name[0] < '1' || ent->d_name[0] > '9' || (*end && strcmp(end, ".img")) || i < 1 || i > 2000) continue;
             // List only entries the mount path can actually consume: N/ must be a directory, N.img a regular image. Ignore dangling names, FIFOs and other unrelated files.
-            char path[PATH_MAX]; struct stat st;
+            char path[4096]; struct stat st;
             int len = snprintf(path, sizeof path, "%s/%s", dir, ent->d_name);
             if (len > 0 && (size_t)len < sizeof path && !stat(path, &st) &&
                 ((!*end && S_ISDIR(st.st_mode)) || (!strcmp(end, ".img") && S_ISREG(st.st_mode))))
