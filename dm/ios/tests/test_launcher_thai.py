@@ -17,6 +17,7 @@ class LauncherThaiTests(unittest.TestCase):
         cls.cloud = (IOS / "CloudSaves.m").read_text()
         cls.gamepad = (IOS / "DmGamepad.m").read_text()
         cls.launcher_row = (IOS / "LauncherRow.swift").read_text()
+        cls.front = (IOS / "front_ios.m").read_text()
 
     def test_pre_warm_labels_have_thai_mappings(self):
         required = (
@@ -313,6 +314,21 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertNotIn('_menu.accessibilityLabel = @"Menu";', self.gamepad)
         self.assertIn(".accessibilityLabel(dmThai(s.label))", self.launcher_row)
         self.assertIn(".accessibilityValue(label)", self.launcher_row)
+
+
+    def test_program_handoff_and_import_progress_are_thai(self):
+        self.assertIn('stringWithFormat:@"โปรแกรม %d", index', self.front)
+        self.assertNotIn('stringWithFormat:@"program %d", index', self.front)
+        self.assertIn('stringWithFormat:@"%@ จาก %@",', self.front)
+        self.assertNotIn('stringWithFormat:@"%@ of %@",', self.front)
+
+    def test_cloud_save_fallback_diagnostics_are_thai(self):
+        self.assertIn('"ไม่ทราบสาเหตุ"', self.cloud)
+        self.assertIn('"บุ๊กมาร์กไม่สามารถเปิดได้อีกครั้ง"', self.cloud)
+        self.assertIn('"ไม่มีข้อมูลบุ๊กมาร์ก"', self.cloud)
+        self.assertNotIn('"no reason given"', self.cloud)
+        self.assertNotIn('"the bookmark does not resolve again"', self.cloud)
+        self.assertNotIn('"no bookmark data"', self.cloud)
 
 if __name__ == "__main__":
     unittest.main()
