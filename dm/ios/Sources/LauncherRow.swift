@@ -78,10 +78,18 @@ func dmThai(_ value: String) -> String {
 
         "Add user":"เพิ่มผู้เล่น","Skip":"ข้าม","Save failed":"บันทึกไม่สำเร็จ"
     ]
+    let exact4: [String: String] = [
+        "Which save do you want to play?":"ต้องการใช้ข้อมูลบันทึกชุดใด",
+        "No cloud save found":"ไม่พบข้อมูลบันทึกบน iCloud",
+        "The cloud save didn't come":"ไม่ได้รับข้อมูลบันทึกจาก iCloud",
+        "This iPhone synced a save here before, but iCloud shows none now: not listed yet (often after choosing the folder again), or removed. Sending replaces any save iCloud has not shown yet.":"iPhone เครื่องนี้เคยซิงค์ข้อมูลบันทึกไว้ แต่ขณะนี้ iCloud ไม่พบข้อมูลดังกล่าว อาจยังไม่แสดงรายการหรือถูกลบแล้ว การส่งข้อมูลจะเขียนทับข้อมูลที่ iCloud ยังไม่แสดง",
+        "iCloud didn't deliver this game's save in 60 seconds. If you play this iPhone's save now, it is not sent to iCloud until it has been compared with the cloud's at a later start.":"iCloud ไม่ได้ส่งข้อมูลบันทึกของเกมนี้ภายใน 60 วินาที หากเลือกเล่นด้วยข้อมูลใน iPhone ตอนนี้ ระบบจะยังไม่ส่งข้อมูลขึ้น iCloud จนกว่าจะเปรียบเทียบกับข้อมูลบนคลาวด์เมื่อเปิดเกมครั้งถัดไป",
+        "Both this iPhone's save and the one in iCloud changed since they were last the same. The newer one is not always the one with more progress: a new game saved a minute later is newer. The one you don't pick is kept in the save's backups folder.":"ข้อมูลบันทึกใน iPhone และ iCloud ต่างมีการเปลี่ยนแปลงนับจากครั้งล่าสุดที่ตรงกัน ข้อมูลที่ใหม่กว่าไม่ได้หมายความว่ามีความคืบหน้ามากกว่าเสมอไป ข้อมูลชุดที่ไม่ได้เลือกจะถูกเก็บไว้ในโฟลเดอร์สำรอง",
+    ];
     if let translated = exact0[value] { return translated }
     if let translated = exact1[value] { return translated }
     if let translated = exact2[value] { return translated }
-    if let translated = exact3[value] { return translated }
+    if let translated = exact3[value] { return translated }\n    if let translated = exact4[value] { return translated }
     if value.hasPrefix("Version ") { return "เวอร์ชัน " + String(value.dropFirst("Version ".count)) }
     return value
 }
