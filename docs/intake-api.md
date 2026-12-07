@@ -64,3 +64,7 @@ The service limits active uploads with `NXNATIVE_MAX_ACTIVE_UPLOADS` (default 3)
 ### Strict preflight validation
 
 The intake API accepts only preflight methods in its explicit allowlist (GET, POST, PUT, OPTIONS) and request headers in its allowlist (Authorization, Content-Type, Content-Range). Unknown requested methods or headers receive HTTP 403 before the browser is told that the preflight is permitted.
+
+### Expiry cleanup behavior
+
+The cleanup helper distinguishes an omitted timestamp from an explicit timestamp of zero. This makes expiry behavior deterministic in tests and avoids replacing valid epoch-based test inputs with the current wall clock.
