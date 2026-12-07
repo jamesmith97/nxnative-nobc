@@ -279,6 +279,27 @@ class IntakeApiTests(unittest.TestCase):
                     urlopen(req, timeout=5)
                 self.assertEqual(caught.exception.code, 401)
 
+    def test_rejects_file_index_outside_manifest_before_reading_chunk(self):
+        manifest = {"schema": 1, "files": [{
+            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+            "hash_status": "pending_server_verification",
+        }]}
+        _, created = self.request(
+            "/v1/uploads", json.dumps(manifest).encode(), "POST",
+            {"Content-Type": "application/json"},
+        )
+        upload_id = created["upload_id"]
+        with self.assertRaises(HTTPError) as caught:
+            self.request(
+                "/v1/uploads/" + upload_id + "/files/1", b"x", "PUT",
+                {"Content-Range": "bytes 0-0/1"},
+            )
+        self.assertEqual(caught.exception.code, 400)
+        folder = SERVER.folder_for(upload_id)
+        self.assertEqual(list(folder.glob("chunk-*.tmp")), [])
+        self.assertEqual(list(folder.glob("file-*.part")), [])
+        self.assertEqual(SERVER.ACTIVE_WRITES.get(upload_id, 0), 0)
+
     def test_rejects_out_of_order_chunk_without_acknowledging_bytes(self):
         payload = b"range-check"
         manifest = {
