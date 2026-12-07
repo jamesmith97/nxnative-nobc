@@ -186,3 +186,11 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Updated `docs/intake-api.md` with the early-rejection behavior.
 - Commits: `2275f99` (server guard), `f3aec99` (regression test), `b512a60` (API docs).
 - GitHub Actions has not yet reported a run for the resulting head; the regression is committed but not marked as passing.
+
+
+### RomFS symlink regression coverage (2026-12-08)
+
+- Audited the existing RomFS packer hardening: source traversal uses `lstat`/no-follow checks, rejects symlink entries and non-regular files, and opens payloads with `O_NOFOLLOW` where available.
+- Added regression tests for a symlinked file inside RomFS, a symlinked directory inside RomFS, and a symlinked RomFS root. Each test asserts packing is rejected and no output image is published.
+- These tests cover the intended boundary between the extracted game-data tree and paths outside it. They are committed but not yet reported as passing because GitHub Actions has not produced a run for the current head.
+- Commit: recorded in the current PR branch after the test update.
