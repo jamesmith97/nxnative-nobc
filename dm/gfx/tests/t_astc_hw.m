@@ -53,11 +53,18 @@ int main(void) {
             MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:srgb ? MTLPixelFormatASTC_4x4_sRGB : MTLPixelFormatASTC_4x4_LDR width:W height:H mipmapped:NO];
             d.storageMode = MTLStorageModeShared; d.usage = MTLTextureUsageShaderRead;
             id<MTLTexture> t = [dev newTextureWithDescriptor:d];
+            if (!t) { printf("ASTC texture allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
             [t replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:astc bytesPerRow:nbx * 16];
-            id<MTLBuffer> out = [dev newBufferWithLength:(size_t)W * H * 16 options:MTLResourceStorageModeShared]; uint32_t wv = W;
-            id<MTLCommandBuffer> cb = [q commandBuffer]; id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            id<MTLBuffer> out = [dev newBufferWithLength:(size_t)W * H * 16 options:MTLResourceStorageModeShared];
+            if (!out) { printf("ASTC readback buffer allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
+            uint32_t wv = W;
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            if (!cb) { printf("Metal command buffer allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            if (!e) { printf("Metal compute encoder allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
             [e setComputePipelineState:ps]; [e setTexture:t atIndex:0]; [e setBuffer:out offset:0 atIndex:0]; [e setBytes:&wv length:4 atIndex:1];
             [e dispatchThreads:MTLSizeMake(W, H, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)]; [e endEncoding]; [cb commit]; [cb waitUntilCompleted];
+            if (cb.error) { printf("ASTC readback GPU error: %s\\n", cb.error.localizedDescription.UTF8String); free(bc); free(astc); free(lay); free(ref); return 1; }
             const float (*px)[4] = out.contents;
             long cnt[5] = {0}, bad[5] = {0}; float worst[5] = {0}, worst_a[5] = {0}; int firstbad[5]; for (int l = 0; l < 5; l++) firstbad[l] = -1;
             for (uint32_t i = 0; i < n; i++) {
