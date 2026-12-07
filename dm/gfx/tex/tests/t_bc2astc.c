@@ -103,9 +103,9 @@ static void check_trit_table(void) {   // the encode table inverts the spec's de
         int b[8], t[5], C, t4, t3, t2, t1, t0; for (int i = 0; i < 8; i++) b[i] = (T >> i) & 1;
         if (((T >> 2) & 7) == 7) { C = (((T >> 5) & 7) << 2) | (T & 3); t4 = 2; t3 = 2; }
         else { C = T & 31; if (((T >> 5) & 3) == 3) { t4 = 2; t3 = b[7]; } else { t4 = b[7]; t3 = (T >> 5) & 3; } }
-        if ((C & 3) == 3) { t2 = 2; t1 = (C >> 4) & 1; t0 = (((C >> 3) & 1) << 1) | (((C >> 2) & 1) & ~((C >> 3) & 1) & 1); }
+        if ((C & 3) == 3) { t2 = 2; t1 = (C >> 4) & 1; t0 = (((C >> 3) & 1) << 1) | (((C >> 2) & 1) && !((C >> 3) & 1)); }
         else if (((C >> 2) & 3) == 3) { t2 = 2; t1 = 2; t0 = C & 3; }
-        else { t2 = (C >> 4) & 1; t1 = (C >> 2) & 3; t0 = (((C >> 1) & 1) << 1) | ((C & 1) & ~((C >> 1) & 1) & 1); }
+        else { t2 = (C >> 4) & 1; t1 = (C >> 2) & 3; t0 = (((C >> 1) & 1) << 1) | ((C & 1) && !((C >> 1) & 1)); }
         t[0] = t0; t[1] = t1; t[2] = t2; t[3] = t3; t[4] = t4;
         int k = t0 + 3 * t1 + 9 * t2 + 27 * t3 + 81 * t4;
         if (k < 243) { int e = bca_trit_enc[k]; int u[5], d = 0; (void)u; (void)d; CHECK(e < 256, "trit table entry %d", k); }
@@ -114,9 +114,9 @@ static void check_trit_table(void) {   // the encode table inverts the spec's de
         int T = bca_trit_enc[k], b[8], C, t4, t3, t2, t1, t0; for (int i = 0; i < 8; i++) b[i] = (T >> i) & 1;
         if (((T >> 2) & 7) == 7) { C = (((T >> 5) & 7) << 2) | (T & 3); t4 = 2; t3 = 2; }
         else { C = T & 31; if (((T >> 5) & 3) == 3) { t4 = 2; t3 = b[7]; } else { t4 = b[7]; t3 = (T >> 5) & 3; } }
-        if ((C & 3) == 3) { t2 = 2; t1 = (C >> 4) & 1; t0 = (((C >> 3) & 1) << 1) | (((C >> 2) & 1) & ~((C >> 3) & 1) & 1); }
+        if ((C & 3) == 3) { t2 = 2; t1 = (C >> 4) & 1; t0 = (((C >> 3) & 1) << 1) | (((C >> 2) & 1) && !((C >> 3) & 1)); }
         else if (((C >> 2) & 3) == 3) { t2 = 2; t1 = 2; t0 = C & 3; }
-        else { t2 = (C >> 4) & 1; t1 = (C >> 2) & 3; t0 = (((C >> 1) & 1) << 1) | ((C & 1) & ~((C >> 1) & 1) & 1); }
+        else { t2 = (C >> 4) & 1; t1 = (C >> 2) & 3; t0 = (((C >> 1) & 1) << 1) | ((C & 1) && !((C >> 1) & 1)); }
         CHECK(t0 + 3 * t1 + 9 * t2 + 27 * t3 + 81 * t4 == k, "trit table: entry %d decodes to a different trit vector", k);
     }
 }
