@@ -10,6 +10,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -52,7 +53,13 @@ def validate_manifest(data: Any) -> dict[str, Any]:
             raise ManifestError(f"{prefix}.name must be 1–255 characters")
         if name in {".", ".."} or "/" in name or "\\" in name or PurePosixPath(name).name != name:
             raise ManifestError(f"{prefix}.name must be a plain filename")
-        folded = name.casefold()
+        if any(ord(char) < 32 or ord(char) == 127 for char in name):
+            raise ManifestError(f"{prefix}.name must not contain control characters")
+        if name != unicodedata.normalize("NFC", name):
+            raise ManifestError(f"{prefix}.name must use Unicode NFC normalization")
+        if name.endswith((" ", ".")):
+            raise ManifestError(f"{prefix}.name must not end with a space or dot")
+        folded = unicodedata.normalize("NFC", name).casefold()
         if folded in names:
             raise ManifestError(f"duplicate filename: {name}")
         names.add(folded)
