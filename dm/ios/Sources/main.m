@@ -32,7 +32,7 @@ static char *g_argv[4]; static int g_argc;
 static int romfs_image_complete(NSString *path) {
     romfs_img *m = romfs_image_open(path.fileSystemRepresentation);
     if (!m) {
-        if (errno != ENOENT) fprintf(stderr, "[RED] boot: invalid RomFS image %s (errno=%d); trying the folders\n", path.fileSystemRepresentation, errno);
+        if (errno != ENOENT) fprintf(stderr, "[RED] boot: ไฟล์ภาพ RomFS %s ไม่ถูกต้อง (errno=%d); กำลังลองใช้โฟลเดอร์แทน\n", path.fileSystemRepresentation, errno);
         return 0;
     }
     romfs_image_close(m); return 1;
@@ -41,7 +41,7 @@ static int romfs_image_complete(NSString *path) {
 static int romfs_identity_accepts(NSString *img) {
     romfs_id want, got;
     int rc = romfs_id_check([NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"romfs.id"].fileSystemRepresentation, img.fileSystemRepresentation, &want, &got);
-    if (rc != ROMFS_ID_OK && rc != ROMFS_ID_NONE) fprintf(stderr, "[RED] boot: Documents/%s is not the image this build needs (verdict %d); not used\n", img.lastPathComponent.UTF8String, rc);
+    if (rc != ROMFS_ID_OK && rc != ROMFS_ID_NONE) fprintf(stderr, "[RED] boot: Documents/%s ไม่ใช่ไฟล์ภาพเกมที่บิลด์นี้ต้องใช้ (ผลตรวจสอบ %d); จะไม่ใช้ไฟล์นี้\n", img.lastPathComponent.UTF8String, rc);
     return rc == ROMFS_ID_OK || rc == ROMFS_ID_NONE;
 }
 // The images in Documents: romfs.img in any letter case, romfs.img itself first. The NSP script writes the image as RomFS.img (extract/<version>/RomFS.img) and the Mac's
@@ -70,7 +70,7 @@ static NSString *romfs_locate(NSString *prog) {   // prog: a game of several pro
         // (Tears of the Kingdom: killed on a black screen), so it is moved aside at once and deleted in the background, leftovers of an interrupted delete included
         NSString *old = [doc stringByAppendingPathComponent:@"romfs"], *tmp = NSTemporaryDirectory();
         if ([fm fileExistsAtPath:old] && [fm moveItemAtPath:old toPath:[tmp stringByAppendingPathComponent:[@"romfs-old-" stringByAppendingString:NSUUID.UUID.UUIDString]] error:nil])
-            fprintf(stderr, "boot: Documents/romfs moved aside for deletion (Documents/%s replaces it)\n", img.lastPathComponent.UTF8String);
+            fprintf(stderr, "boot: ย้าย Documents/romfs ไปไว้ชั่วคราวเพื่อรอลบ (ใช้ Documents/%s แทน)\n", img.lastPathComponent.UTF8String);
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_BACKGROUND, 0), ^{
             NSFileManager *bfm = [NSFileManager new];
             for (NSString *n in [bfm contentsOfDirectoryAtPath:tmp error:nil]) if ([n hasPrefix:@"romfs-old-"]) [bfm removeItemAtPath:[tmp stringByAppendingPathComponent:n] error:nil];
@@ -96,7 +96,7 @@ static void aoc_locate(void) {
         BOOL dir = NO;
         if (![fm fileExistsAtPath:d isDirectory:&dir] || !dir) continue;
         setenv("DM_AOC_DIR", d.fileSystemRepresentation, 0);
-        fprintf(stderr, "boot: DLC from %s\n", d.fileSystemRepresentation);
+        fprintf(stderr, "boot: โหลด DLC จาก %s\n", d.fileSystemRepresentation);
         return;
     }
 }
@@ -247,7 +247,7 @@ static NSString *program_env(void) {
         NSArray *have = [plist componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         NSString *rec = [doc stringByAppendingPathComponent:@"program.bin"]; NSData *d = [NSData dataWithContentsOfFile:rec]; int32_t n = 0;
         if (d.length >= 4) { memcpy(&n, d.bytes, 4); [fm removeItemAtPath:rec error:nil]; setenv("DM_LAUNCHER", "0", 1); }
-        if (![have containsObject:[NSString stringWithFormat:@"%d", n]]) { fprintf(stderr, "[RED] boot: program %d is not in this app; program 0\n", n); n = 0; d = nil; }
+        if (![have containsObject:[NSString stringWithFormat:@"%d", n]]) { fprintf(stderr, "[RED] boot: ไม่พบโปรแกรม %d ในแอปนี้; จะใช้โปรแกรม 0 แทน\n", n); n = 0; d = nil; }
         prog = [NSString stringWithFormat:@"p%d", n];
         NSString *lp = [doc stringByAppendingPathComponent:@"launch_param.bin"];
         if (d.length > 4) { [[d subdataWithRange:NSMakeRange(4, d.length - 4)] writeToFile:lp atomically:YES]; setenv("DM_LAUNCH_PARAM", lp.fileSystemRepresentation, 1); }
@@ -257,11 +257,11 @@ static NSString *program_env(void) {
         setenv("DM_EXEC_OUT", rec.fileSystemRepresentation, 0);
         dmdir = [dmdir stringByAppendingPathComponent:prog]; msl = [msl stringByAppendingPathComponent:prog];
         setenv("DM_APP_DM", dmdir.fileSystemRepresentation, 1);   // the launcher's settings (Launcher.swift)
-        fprintf(stderr, "boot: program %d of %s (%zu bytes of launch parameter)\n", n, [[plist stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] stringByReplacingOccurrencesOfString:@"\n" withString:@" "].UTF8String, d.length > 4 ? (size_t)d.length - 4 : 0);
+        fprintf(stderr, "boot: โปรแกรม %d จาก %s (พารามิเตอร์เริ่มต้น %zu ไบต์)\n", n, [[plist stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] stringByReplacingOccurrencesOfString:@"\n" withString:@" "].UTF8String, d.length > 4 ? (size_t)d.length - 4 : 0);
     }
     NSString *romfs = romfs_locate(prog);
     if (!romfs) return nil;
-    fprintf(stderr, "boot: game files %s\n", romfs.fileSystemRepresentation);
+    fprintf(stderr, "boot: ไฟล์เกม %s\n", romfs.fileSystemRepresentation);
     setenv("DM_ROMFS", romfs.fileSystemRepresentation, 0);
     // The RomFS of the application's other programs (scripts/pack_nup.py, a Switch 2 Edition's Switch 1 program), which the game mounts by program index (hle_fs.c): in the app beside its
     // RomFS, also when that RomFS is Documents/romfs.img
