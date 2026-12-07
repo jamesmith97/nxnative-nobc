@@ -215,6 +215,13 @@ private func gzipTest(_ text: String) -> Data {
         expect(PrewarmManifestUpdate.validate(gzipTest("<html>not a manifest</html>\n")) == nil, "validate rejects HTML error pages")
         expect(PrewarmManifestUpdate.validate(gzipTest("R\t00f\n")) == nil, "validate rejects odd-length hex rows")
 
+        let validSaveReport = "sync=1 cloud=1 local=0123456789abcdef0123456789abcdef saved=1700000000 files=1 size=42 chash=fedcba9876543210fedcba9876543210 csaved=1700000001 cfiles=1 csize=42 cdevice=iPhone17,1 sametitle=1 conflict=1 pull=0"
+        expect(SaveSyncReport(line: validSaveReport)?.cloud == 1, "save sync report accepts valid cloud state")
+        expect(SaveSyncReport(line: validSaveReport.replacingOccurrences(of: "sync=1", with: "sync=2")) == nil, "save sync report rejects unknown sync flag")
+        expect(SaveSyncReport(line: validSaveReport.replacingOccurrences(of: "conflict=1", with: "conflict=yes")) == nil, "save sync report rejects malformed conflict flag")
+        expect(SaveSyncReport(line: validSaveReport.replacingOccurrences(of: "cloud=1", with: "cloud=2")) == nil, "save sync report rejects unknown cloud state")
+        expect(SaveSyncReport(line: validSaveReport.replacingOccurrences(of: "cloud=1", with: "cloud=-1"))?.cloud == -1, "save sync report accepts unreadable cloud state")
+
         let cfg = URLSessionConfiguration.ephemeral
         cfg.protocolClasses = [StubManifestProtocol.self]
         let stubSession = URLSession(configuration: cfg)
