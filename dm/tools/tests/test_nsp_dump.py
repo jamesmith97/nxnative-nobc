@@ -143,6 +143,28 @@ class Scan(Base):
         with self.assertRaisesRegex(pack_dump.Error, 'duplicate DLC title ID'):
             pack_dump.scan(self.dump)
 
+    def test_dlc_source_paths_reject_symlinks(self):
+        root = self.dump / 'dlc'
+        valid = root / '040074a01bf13001'
+        external = self.dump.parent / 'external-dlc'
+        (external / '0' / 'romfs').mkdir(parents=True)
+        try:
+            saved = root / '040074a01bf13002'
+            saved.symlink_to(external, target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC directory must not be a symlink'):
+                pack_dump.scan(self.dump)
+            saved.unlink()
+            romfs = valid / '0' / 'romfs'
+            original = romfs.parent / 'romfs-original'
+            romfs.rename(original)
+            romfs.symlink_to(external / '0' / 'romfs', target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC source entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+            romfs.unlink()
+            original.rename(romfs)
+        finally:
+            shutil.rmtree(external, ignore_errors=True)
+
     def test_npdm_bounds_and_header_aci0_text(self):
         p = self.dump / 'test.npdm'
         with self.assertRaises(FileNotFoundError): pack_dump.program_id(p)
