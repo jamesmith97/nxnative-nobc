@@ -929,6 +929,24 @@ class Programs(Base):
 
     def names(self, img): return set(romfs_image.read_index(img))
 
+    def test_dlc_pruning_removes_only_stale_generated_images(self):
+        write_nup(self.path, edition())
+        n = self.open(); app, _, _, dlc = pack_nup.scan(n)
+        aoc = self.out() / 'aoc'; aoc.mkdir(parents=True)
+        (aoc / '9.img').write_bytes(b'stale image')
+        (aoc / '9.img.inputs.json').write_text('{}')
+        (aoc / '9.img.formats').write_text('0 0\\n')
+        (aoc / 'README.txt').write_text('user note')
+        (aoc / 'user-folder').mkdir()
+        (aoc / 'user-folder/keep.txt').write_text('keep')
+        pack_nup.pack_dlc(n, app, dlc, aoc, say=lambda _: None)
+        self.assertFalse((aoc / '9.img').exists())
+        self.assertFalse((aoc / '9.img.inputs.json').exists())
+        self.assertFalse((aoc / '9.img.formats').exists())
+        self.assertTrue((aoc / '1.img').is_file())
+        self.assertEqual((aoc / 'README.txt').read_text(), 'user note')
+        self.assertEqual((aoc / 'user-folder/keep.txt').read_text(), 'keep')
+
     def test_switch_2_program_by_default_with_the_other_beside_it(self):
         write_nup(self.path, edition())
         n = self.open(); app, base, vers, dlc = pack_nup.scan(n)
