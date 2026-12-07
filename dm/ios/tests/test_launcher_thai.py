@@ -73,6 +73,14 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertIn('value.hasPrefix("Updated ("), value.hasSuffix(" pipelines). New pipelines prepare on next launch.")', self.row)
         self.assertIn('value.hasPrefix("Already up to date ("), value.hasSuffix(" pipelines).")', self.row)
 
+    def test_prewarm_manifest_failure_statuses_are_localized(self):
+        self.assertIn('"Prewarm list location is unavailable.":"ไม่พบตำแหน่งรายการเตรียม Shader"', self.row)
+        self.assertIn('"Downloaded file is not a valid prewarm list.":"ไฟล์ที่ดาวน์โหลดไม่ใช่รายการเตรียม Shader ที่ถูกต้อง"', self.row)
+        self.assertIn('"Unexpected server response.":"ได้รับการตอบกลับจากเซิร์ฟเวอร์ในรูปแบบที่ไม่คาดหมาย"', self.row)
+        self.assertIn('value.hasPrefix("Server returned HTTP ")', self.row)
+        self.assertIn('value.hasPrefix("Could not save prewarm list: ")', self.row)
+        self.assertIn('value.hasPrefix("Update failed: ")', self.row)
+
     def test_cloud_save_footer_localizes_dynamic_notes(self):
         launcher = (IOS / "Launcher.swift").read_text()
         self.assertIn("Text(dmThai(note.isEmpty", launcher)
