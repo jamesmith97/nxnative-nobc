@@ -363,6 +363,21 @@ class IntakeApiTests(unittest.TestCase):
         import shutil
         shutil.rmtree(folder)
 
+    def test_cleanup_skips_session_with_inflight_chunk_write(self):
+        folder = SERVER.folder_for("e" * 32)
+        folder.mkdir()
+        SERVER.save_state(folder, {
+            "created_at": 1, "updated_at": 1, "status": "uploading",
+        })
+        SERVER.ACTIVE_WRITES.add(folder.name)
+        try:
+            self.assertEqual(SERVER.cleanup_expired(now=1 + SERVER.TTL + 10), 0)
+            self.assertTrue(folder.exists())
+        finally:
+            SERVER.ACTIVE_WRITES.discard(folder.name)
+        self.assertEqual(SERVER.cleanup_expired(now=1 + SERVER.TTL + 10), 1)
+        self.assertFalse(folder.exists())
+
     def test_cleanup_ttl_uses_last_successful_state_update(self):
         from unittest import mock
         folder = SERVER.folder_for("c" * 32)
