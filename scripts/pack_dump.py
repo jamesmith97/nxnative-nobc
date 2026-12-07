@@ -16,7 +16,7 @@
 #   extract/v<version>/control.nacp, icon.jpg   from an extracted Control NCA (control/control.nacp, control/icon_*.dat; an Ounce 0400 program prefers control/Acd_1/), or loose adjacent files, when present
 # The title ID is the program ID in main.npdm. A repeat run keeps code modules that are the same and an image whose source tree, packer and image are unchanged (romfs_image.py --reuse).
 # Usage: pack_dump.py <dump folder> [--version N] [--work-dir DIR]   (exit 1 on error)
-import argparse, filecmp, shutil, subprocess, sys
+import argparse, filecmp, re, shutil, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dm/tools'))
 import nacp as _nacp, npdm as _npdm, romfs_image
@@ -97,8 +97,11 @@ def scan(dump):
     owner, aoc_base = identities(dump, app, vers)
     dlc = {}
     for d in sorted(p for p in (dump / 'dlc').iterdir() if p.is_dir()) if (dump / 'dlc').is_dir() else []:
-        try: tid = int(d.name, 16)
-        except ValueError: raise Error(f'{d}: not a DLC title ID') from None
+        if not re.fullmatch(r'[0-9a-fA-F]{16}', d.name):
+            raise Error(f'{d}: DLC directory must be a 16-digit hexadecimal title ID')
+        tid = int(d.name, 16)
+        if tid in dlc:
+            raise Error(f'{d}: duplicate DLC title ID {tid:016X}')
         if not 0 < tid - aoc_base <= 2000:
             raise Error(f'{d}: {tid:016X} is not a DLC of {owner:016X} (its add-on content IDs start at {aoc_base:016X})')
         roms = sorted(d.glob('*/romfs')) or ([d / 'romfs'] if (d / 'romfs').is_dir() else [])
