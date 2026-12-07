@@ -51,6 +51,9 @@ class LauncherThaiTests(unittest.TestCase):
             duplicates = sorted({key for key in keys if keys.count(key) > 1})
             self.assertEqual([], duplicates, f"duplicate keys in exact{index}")
 
+    def test_runtime_game_menu_payload_is_translated(self):
+        self.assertIn("text.isEmpty ? label.english : dmThai(text)", self.menu)
+
     def test_cloud_save_footer_localizes_dynamic_notes(self):
         launcher = (IOS / "Launcher.swift").read_text()
         self.assertIn("Text(dmThai(note.isEmpty", launcher)
