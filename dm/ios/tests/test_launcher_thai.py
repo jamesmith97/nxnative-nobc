@@ -193,7 +193,7 @@ class LauncherThaiTests(unittest.TestCase):
     def test_launcher_settings_model_has_no_untranslated_ui_literals(self):
         settings = (IOS / "LauncherSettings.swift").read_text()
         # LauncherSettings.swift is a model/persistence layer, not a SwiftUI view.
-        self.assertNotRegex(settings, r'\\b(?:Text|Button|Picker|Section|Label)\\s*\\(')
+        self.assertNotRegex(settings, r'\b(?:Text|Button|Picker|Section|Label)\s*\(')
 
 if __name__ == "__main__":
     unittest.main()
