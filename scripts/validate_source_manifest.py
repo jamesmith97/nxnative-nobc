@@ -30,7 +30,7 @@ class ManifestError(ValueError):
 
 
 def validate_manifest(data: Any) -> dict[str, Any]:
-    if not isinstance(data, dict) or data.get("schema") != 1:
+    if not isinstance(data, dict) or isinstance(data.get("schema"), bool) or data.get("schema") != 1:
         raise ManifestError("schema must be 1")
     files = data.get("files")
     if not isinstance(files, list) or not files:
