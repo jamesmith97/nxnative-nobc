@@ -132,7 +132,7 @@ static bool boot_switches(NSString *doc, NSString *res) {
         variantText = [NSString stringWithContentsOfFile:variantEnv encoding:NSUTF8StringEncoding error:nil];
         BOOL directory = NO;
         if (!variantText.length || ![fm fileExistsAtPath:variantRom isDirectory:&directory] || !directory) {
-            snprintf(g_boot_message, sizeof g_boot_message, "This app's game variant is missing its settings or game data. Rebuild the app.");
+            snprintf(g_boot_message, sizeof g_boot_message, "ข้อมูลชุดเกมของแอปนี้ไม่ครบ (ขาดการตั้งค่าหรือไฟล์เกม) โปรดสร้างแอปใหม่");
             fprintf(stderr, "[RED] boot: %s\n", g_boot_message);
             return false;
         }
