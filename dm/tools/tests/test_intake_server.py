@@ -334,5 +334,20 @@ class IntakeApiTests(unittest.TestCase):
         import shutil
         shutil.rmtree(folder)
 
+    def test_cleanup_ttl_uses_last_successful_state_update(self):
+        from unittest import mock
+        folder = SERVER.folder_for("c" * 32)
+        folder.mkdir()
+        SERVER.save_state(folder, {"created_at": 100, "status": "uploading"})
+        with mock.patch.object(SERVER.time, "time", return_value=200):
+            SERVER.save_state(folder, SERVER.read_state(folder))
+        self.assertEqual(SERVER.read_state(folder)["updated_at"], 200)
+        removed = SERVER.cleanup_expired(now=200 + SERVER.TTL - 1)
+        self.assertEqual(removed, 0)
+        self.assertTrue(folder.exists())
+        removed = SERVER.cleanup_expired(now=200 + SERVER.TTL + 1)
+        self.assertEqual(removed, 1)
+        self.assertFalse(folder.exists())
+
 if __name__ == "__main__":
     unittest.main()
