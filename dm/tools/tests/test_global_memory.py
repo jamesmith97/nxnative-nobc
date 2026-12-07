@@ -168,8 +168,9 @@ class GlobalMemory(unittest.TestCase):
                     spv = work / (name + '.spv')
                     valid = subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', str(spv)], capture_output=True, text=True)
                     if valid.returncode:
-                        dump = subprocess.run([str(SPIRV_CROSS), str(spv)], capture_output=True, text=True)
-                        self.fail(f"spirv-val rejected {name}.spv:\\n{valid.stderr}\\nSPIR-V disassembly:\\n{dump.stdout}\\n{dump.stderr}")
+                        dump = subprocess.run(['spirv-dis', str(spv)], capture_output=True, text=True)
+                        disassembly = dump.stdout if dump.returncode == 0 else dump.stderr
+                        self.fail(f"spirv-val rejected {name}.spv:\n{valid.stderr}\nSPIR-V disassembly:\n{disassembly}")
                     if op == 'cas' and args.get('runs', True):
                         self.assertIn(OP_ATOMIC_COMPARE_EXCHANGE, spirv_opcodes(spv), 'ATOM.CAS must compare and exchange')
                     msl = work / (name + '.metal')
