@@ -21,3 +21,7 @@ a survey or build, never reads package bytes, and never handles `prod.keys`.
 A valid manifest is only the first intake gate. The receiver must verify bytes,
 then inspect package metadata and determine whether the source is a base game,
 update, DLC, NUP, or dump before invoking the existing survey/profile workflow.
+
+## Filename portability checks
+
+The validator rejects path separators, control characters, non-NFC Unicode filenames, and names ending in a space or dot. This keeps manifest names unambiguous across the iOS/macOS intake path and common filesystems. These checks validate metadata only; uploaded bytes are still independently hashed by the receiving service.
