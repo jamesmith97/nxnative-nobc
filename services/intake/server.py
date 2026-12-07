@@ -165,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             respond(self, 400, {"error": "invalid_manifest", "detail": str(exc)})
             return
         ROOT.mkdir(parents=True, exist_ok=True)
+        # Reclaim expired sessions before enforcing active-session and disk quotas.
+        cleanup_expired()
         upload_id = secrets.token_hex(16)
         folder = folder_for(upload_id)
         with LOCK:
