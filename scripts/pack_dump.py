@@ -70,8 +70,6 @@ def updates(folder):   # {version: updates/<version>/}; numeric folder names mus
         version = int(p.name)
         if version <= 0 or str(version) != p.name:
             raise Error(f'{p}: update folder must use its canonical positive decimal version')
-        if version in out:
-            raise Error(f'{p}: duplicate update version {version} (also {out[version]})')
         out[version] = p
     return out
 
