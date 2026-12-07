@@ -130,5 +130,38 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertNotIn("Finds other players on this Wi-Fi", project)
         self.assertNotIn("Saves the screenshots you take in the game", project)
 
+
+    def test_cloud_save_conflict_dialogs_have_thai_coverage(self):
+        report = (IOS / "SaveSyncReport.swift").read_text()
+        required = (
+            "Which save do you want to play?",
+            "No cloud save found",
+            "The cloud save didn't come",
+            "Both this ",
+            "This ",
+            "Send This ",
+            "iCloud didn't deliver this game's save in ",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, report)
+        for phrase in (
+            "Which save do you want to play?",
+            "No cloud save found",
+            "The cloud save didn't come",
+            "Both this iPhone's save and the one in iCloud changed since they were last the same: ",
+        ):
+            # The full conflict message is assembled from two Swift string literals.
+            if phrase.endswith("same: "):
+                self.assertIn('"Both this iPhone\'s save and the one in iCloud changed since they were last the same: "', self.row)
+            else:
+                self.assertIn(f'"{phrase}":', self.row)
+        self.assertIn('value.hasPrefix("This iPhone\'s: ")', self.row)
+        self.assertIn('value.range(of: "\'s in iCloud: ")', self.row)
+        self.assertIn('value.hasPrefix("Send This iPhone\'s Save")', self.row)
+        self.assertIn("Text(dmThai(r.chooseMessage(here: \"iPhone\")))", (IOS / "Launcher.swift").read_text())
+        self.assertIn("Text(dmThai(r.unreadableMessage(here: \"iPhone\")))", (IOS / "Launcher.swift").read_text())
+        self.assertIn("Text(dmThai(r.missingMessage(here: \"iPhone\")))", (IOS / "Launcher.swift").read_text())
+
 if __name__ == "__main__":
     unittest.main()
