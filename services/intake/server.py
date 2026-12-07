@@ -64,7 +64,8 @@ def save_state(folder: Path, state: dict[str, Any]) -> None:
 
 
 def cleanup_expired(now: float | None = None) -> int:
-    now = now or time.time()
+    if now is None:
+        now = time.time()
     ROOT.mkdir(parents=True, exist_ok=True)
     removed = 0
     with LOCK:
