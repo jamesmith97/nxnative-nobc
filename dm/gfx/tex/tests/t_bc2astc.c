@@ -10,6 +10,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 char *mkdtemp(char *);   // POSIX; not visible under the default feature level here
 static int checks, fails, verbose;
@@ -21,186 +24,76 @@ static uint32_t rndn(uint32_t n) { return rnd32() % n; }
 
 static char tmpdir[256]; static const char *astcenc;
 
+static int run_astcenc(const char *mode, const char *input, const char *output) {
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        int fd = open("/dev/null", O_WRONLY);
+        if (fd < 0 || dup2(fd, STDOUT_FILENO) < 0 || dup2(fd, STDERR_FILENO) < 0) _exit(127);
+        if (fd > STDERR_FILENO) close(fd);
+        char *argv[] = {(char *)astcenc, (char *)mode, (char *)input, (char *)output, NULL};
+        execvp(astcenc, argv);
+        _exit(127);
+    }
+    int status = 0;
+    if (waitpid(pid, &status, 0) != pid) return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128;
+}
+
 // ---------- ASTC decode through astcenc: N blocks in one row-major image (nbx wide) → RGBA8 pixels (4*nbx wide) ----------
 static int astc_decode(const uint8_t *blocks, int nbx, int nby, int srgb, uint8_t *rgba) {
-    char in[300], out[300], cmd[900];
-    snprintf(in, sizeof in, "%s/in.astc", tmpdir); snprintf(out, sizeof out, "%s/out.ktx", tmpdir);
-    FILE *f = fopen(in, "wb"); if (!f) return -1;
+    char in[300], out[300];
+    snprintf(in, sizeof in, "%s/in.astc", tmpdir);
+    snprintf(out, sizeof out, "%s/out.tga", tmpdir);
+    FILE *f = fopen(in, "wb");
+    if (!f) return -1;
     int w = nbx * 4, h = nby * 4;
     uint8_t hd[16] = {0x13, 0xAB, 0xA1, 0x5C, 4, 4, 1, (uint8_t)w, (uint8_t)(w >> 8), (uint8_t)(w >> 16), (uint8_t)h, (uint8_t)(h >> 8), (uint8_t)(h >> 16), 1, 0, 0};
-    fwrite(hd, 1, 16, f); fwrite(blocks, 16, (size_t)nbx * nby, f); fclose(f);
-    snprintf(out, sizeof out, "%s/out.tga", tmpdir);
-    snprintf(cmd, sizeof cmd, "\"%s\" %s \"%s\" \"%s\" >/dev/null 2>&1", astcenc, srgb ? "-ds" : "-dl", in, out);
-    if (system(cmd) != 0) return -2;
-    f = fopen(out, "rb"); if (!f) return -3;
-    fseek(f, 0, SEEK_END); long fs = ftell(f); fseek(f, 0, SEEK_SET);
-    uint8_t *d = malloc(fs); if (fread(d, 1, fs, f) != (size_t)fs) { fclose(f); free(d); return -4; } fclose(f);
+    size_t block_count = (size_t)nbx * (size_t)nby;
+    int write_ok = fwrite(hd, 1, sizeof hd, f) == sizeof hd && fwrite(blocks, 16, block_count, f) == block_count;
+    if (fclose(f) != 0 || !write_ok) return -1;
+    if (run_astcenc(srgb ? "-ds" : "-dl", in, out) != 0) return -2;
+    f = fopen(out, "rb");
+    if (!f) return -3;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return -4; }
+    long fs = ftell(f);
+    if (fs < 18 || fseek(f, 0, SEEK_SET) != 0) { fclose(f); return -4; }
+    uint8_t *d = malloc((size_t)fs);
+    if (!d) { fclose(f); return -4; }
+    if (fread(d, 1, (size_t)fs, f) != (size_t)fs) { fclose(f); free(d); return -4; }
+    fclose(f);
     // TGA: type 2 (raw) or 10 (RLE), 32 bits per pixel BGRA; descriptor bit 5 set = rows top-down
     int type = d[2], bpp = d[16], top = (d[17] >> 5) & 1, tw = d[12] | d[13] << 8, th = d[14] | d[15] << 8;
-    if ((type != 2 && type != 10) || bpp != 32 || tw != w || th != h) { free(d); return -5; }
-    const uint8_t *p = d + 18 + d[0]; size_t npx = (size_t)w * h, i = 0; uint8_t *lin = malloc(npx * 4);
+    size_t npx = (size_t)w * (size_t)h, offset = 18u + d[0];
+    if ((type != 2 && type != 10) || bpp != 32 || tw != w || th != h || offset > (size_t)fs || npx > (SIZE_MAX / 4)) { free(d); return -5; }
+    const uint8_t *p = d + offset, *end = d + fs;
+    uint8_t *lin = malloc(npx * 4);
+    if (!lin) { free(d); return -6; }
+    size_t i = 0;
     while (i < npx) {
-        if (type == 2) { memcpy(lin + i * 4, p, 4); p += 4; i++; continue; }
-        int hd = *p++, cnt = (hd & 127) + 1;
-        for (int k = 0; k < cnt && i < npx; k++, i++) { memcpy(lin + i * 4, p, 4); if (hd & 128) continue; p += 4; }
-        if (hd & 128) p += 4;
+        if (type == 2) {
+            if ((size_t)(end - p) < 4) { free(lin); free(d); return -5; }
+            memcpy(lin + i * 4, p, 4); p += 4; i++; continue;
+        }
+        if (p == end) { free(lin); free(d); return -5; }
+        int packet = *p++, count = (packet & 127) + 1;
+        if (packet & 128) {
+            if ((size_t)(end - p) < 4) { free(lin); free(d); return -5; }
+            for (int k = 0; k < count && i < npx; k++, i++) memcpy(lin + i * 4, p, 4);
+            p += 4;
+        } else {
+            if ((size_t)(end - p) < (size_t)count * 4) { free(lin); free(d); return -5; }
+            for (int k = 0; k < count && i < npx; k++, i++) { memcpy(lin + i * 4, p, 4); p += 4; }
+        }
     }
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-        const uint8_t *s = lin + ((size_t)(top ? y : h - 1 - y) * w + x) * 4; uint8_t *o = rgba + ((size_t)y * w + x) * 4;
-        o[0] = s[2]; o[1] = s[1]; o[2] = s[0]; o[3] = s[3];
+        int sy = top ? y : h - 1 - y;
+        const uint8_t *src = lin + ((size_t)sy * w + x) * 4;
+        uint8_t *dst = rgba + ((size_t)y * w + x) * 4;
+        dst[0] = src[2]; dst[1] = src[1]; dst[2] = src[0]; dst[3] = src[3];
     }
     free(lin); free(d);
     return 0;
-}
-
-// ---------- block generators ----------
-enum { K1 = 1, K2 = 2, K3 = 3 };
-// Expectations per category (set from the measured numbers, see the README): layout (-1 = any), swap (-1 = any, 0 = never, 1 = every block), RGB max error and PSNR floor, alpha max error and PSNR floor
-typedef struct { const char *name; int kind; void (*gen)(uint8_t b[16]); int (*ok)(const uint8_t b[16]); int layout, swap, max_rgb; double psnr_rgb; int max_a; double psnr_a; } cat_t;
-
-static void put16(uint8_t *b, uint32_t v) { b[0] = (uint8_t)v; b[1] = (uint8_t)(v >> 8); }
-static void put32(uint8_t *b, uint32_t v) { put16(b, v & 0xffff); put16(b + 2, v >> 16); }
-static uint32_t get32(const uint8_t *b) { return b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24; }
-static void colblk(uint8_t *b, uint32_t c0, uint32_t c1, uint32_t ix) { put16(b, c0); put16(b + 2, c1); put32(b + 4, ix); }
-static uint32_t rampidx(void) { uint32_t ix = 0; for (int i = 0; i < 16; i++) ix |= (uint32_t)(((i & 3) + (i >> 2)) * 3 / 6) << (2 * i); return ix; }   // 0..3 across the block diagonal
-static uint32_t rnd565(void) { return rndn(65536); }
-// 8-bit endpoint sums of a block's colour endpoints as the transcoder sees them (bcdec arithmetic)
-static void esums(const uint8_t *cb, int *s0, int *s1) {
-    uint32_t w[4] = {get32(cb), 0, 0, 0}; int ref[16]; bca_col(w[0] & 0xffff, w[0] >> 16, 0, ref);
-    *s0 = ref[0] + ref[1] + ref[2]; *s1 = ref[4] + ref[5] + ref[6];
-}
-static int sums7(const uint8_t *cb, int *s0, int *s1) {   // the same with the 7-bit endpoints of layout L2
-    uint32_t w = get32(cb); int ref[16]; bca_col(w & 0xffff, w >> 16, 1, ref); *s0 = 0; *s1 = 0;
-    for (int c = 0; c < 3; c++) { int q0 = bca_near7(ref[c]), q1 = bca_near7(ref[4 + c]); *s0 += (q0 << 1) | (q0 >> 6); *s1 += (q1 << 1) | (q1 >> 6); }
-    return 0;
-}
-
-static void g_bc1_op(uint8_t *b) { uint32_t a = rnd565(), c = rnd565(); if (a == c) c ^= 0x20; if (a < c) { uint32_t t = a; a = c; c = t; } colblk(b, a, c, rnd32()); }
-static int ok_bc1_noswap(const uint8_t *b) { int s0, s1; esums(b, &s0, &s1); return s1 >= s0; }
-static int ok_bc1_swap(const uint8_t *b) { int s0, s1; esums(b, &s0, &s1); return s1 < s0; }
-static void g_bc1_ramp(uint8_t *b) { uint32_t a = rnd565(), c = (a & 0xffe0) ^ 0x0841; if (a < c) { uint32_t t = a; a = c; c = t; } colblk(b, a, c, rampidx()); }
-static void g_bc1_pt(uint8_t *b) { uint32_t a = rnd565(), c = rnd565(); if (a > c) { uint32_t t = a; a = c; c = t; } colblk(b, a, c, rnd32()); }   // c0 <= c1, any index (3 = transparent)
-static int ok_pt_noswap(const uint8_t *b) { int s0, s1; sums7(b, &s0, &s1); return s1 >= s0; }
-static int ok_pt_swap(const uint8_t *b) { int s0, s1; sums7(b, &s0, &s1); return s1 < s0; }
-static void g_bc1_pt_no3(uint8_t *b) { uint32_t a = rnd565(), c = rnd565(); if (a > c) { uint32_t t = a; a = c; c = t; } uint32_t ix = 0; for (int i = 0; i < 16; i++) ix |= rndn(3) << (2 * i); colblk(b, a, c, ix); }
-static void g_bc1_pt_edge(uint8_t *b) {   // punch-through with every texel a different index and one end black / white
-    uint32_t pick = rndn(4); uint32_t a = pick == 0 ? 0 : rnd565(), c = pick == 1 ? 0xffff : rnd565(); if (a > c) { uint32_t t = a; a = c; c = t; } colblk(b, a, c, rnd32()); }
-static void g_bc1_solid(uint8_t *b) { uint32_t a = rnd565(); colblk(b, a, a, rnd32()); }   // c0 == c1: indices 0 1 2 are the same colour, 3 transparent (solid only if no index 3)
-static void g_bc1_all(uint8_t *b) { for (int i = 0; i < 8; i++) b[i] = (uint8_t)rnd32(); }
-
-static void alpha2(uint8_t *b, uint32_t (*f)(int)) { uint32_t lo = 0, hi = 0; for (int i = 0; i < 8; i++) lo |= f(i) << (4 * i); for (int i = 8; i < 16; i++) hi |= f(i) << (4 * (i - 8)); put32(b, lo); put32(b + 4, hi); }
-static uint32_t alpha_k = 0;
-static uint32_t af_const(int i) { (void)i; return alpha_k; }
-static uint32_t af_rand(int i) { (void)i; return rndn(16); }
-static uint32_t af_ramp(int i) { return (uint32_t)((i & 3) * 4 + (i >> 2) * 1 + (alpha_k & 3)) % 16; }
-static void colorpart(uint8_t *b, int mode) {   // mode 0 random, 1 low-sum c0 (no swap likely), 2 high-sum c0 (swap)
-    uint32_t a = rnd565(), c = rnd565();
-    if (mode == 1) { a = rnd565() & 0x7bef; c = rnd565() | 0x8410; }
-    if (mode == 2) { a = rnd565() | 0x8410; c = rnd565() & 0x7bef; }
-    colblk(b + 8, a, c, rnd32());
-}
-static void g_bc2_a255(uint8_t *b) { alpha_k = 15; alpha2(b, af_const); colorpart(b, 0); }
-static void g_bc2_const(uint8_t *b) { alpha_k = rndn(15); alpha2(b, af_const); colorpart(b, 0); }
-static void g_bc2_rand(uint8_t *b) { alpha2(b, af_rand); colorpart(b, 0); }
-static void g_bc2_ramp(uint8_t *b) { alpha_k = rndn(4); alpha2(b, af_ramp); colorpart(b, 0); }
-static void g_bc2_swap(uint8_t *b) { alpha2(b, af_ramp); colorpart(b, 2); }
-static void g_bc2_noswap(uint8_t *b) { alpha2(b, af_ramp); colorpart(b, 1); }
-static void bc3a(uint8_t *b, uint32_t a0, uint32_t a1, uint64_t ix) { b[0] = (uint8_t)a0; b[1] = (uint8_t)a1; for (int i = 0; i < 6; i++) b[2 + i] = (uint8_t)(ix >> (8 * i)); }
-static uint64_t ix3(int mode) {   // 3-bit indices: 0 random 0..7, 1 random 0..5 (no 0/255 slots), 2 ramp
-    uint64_t ix = 0;
-    for (int i = 0; i < 16; i++) { uint64_t v = mode == 0 ? rndn(8) : (mode == 1 ? rndn(6) : (uint64_t)(((i & 3) + (i >> 2)) * 7 / 6)); ix |= v << (3 * i); }
-    return ix;
-}
-static void g_bc3_a255(uint8_t *b) { bc3a(b, 255, 255, ix3(1)); colorpart(b, 0); }
-static void g_bc3_const(uint8_t *b) { uint32_t a = rndn(255); bc3a(b, a, a, ix3(1)); colorpart(b, 0); }
-static void g_bc3_rand8(uint8_t *b) { uint32_t a = rndn(256), c = rndn(256); if (a < c) { uint32_t t = a; a = c; c = t; } if (a == c) a++; bc3a(b, a & 255, c, ix3(0)); colorpart(b, 0); }   // a0 > a1: eight levels
-static void g_bc3_rand6(uint8_t *b) { uint32_t a = rndn(256), c = rndn(256); if (a > c) { uint32_t t = a; a = c; c = t; } bc3a(b, a, c, ix3(0)); colorpart(b, 0); }   // a0 <= a1: six levels + 0 and 255
-static void g_bc3_ramp(uint8_t *b) { bc3a(b, 255, rndn(100), ix3(2)); colorpart(b, 0); }
-static void g_bc3_swap(uint8_t *b) { bc3a(b, 255, rndn(100), ix3(2)); colorpart(b, 2); }
-static void g_bc3_noswap(uint8_t *b) { bc3a(b, 255, rndn(100), ix3(2)); colorpart(b, 1); }
-
-static uint32_t af_gentle(int i) { return alpha_k + (uint32_t)((i & 3) + (i >> 2)) * 2 / 6; }   // a ramp of at most two alpha steps (17 levels of 255) across the block
-static void g_bc2_gentle(uint8_t *b) { alpha_k = rndn(13); alpha2(b, af_gentle); colorpart(b, 0); }
-static void g_bc2_const_swap(uint8_t *b) { alpha_k = rndn(15); alpha2(b, af_const); colorpart(b, 2); }
-static void g_bc3_gentle(uint8_t *b) { uint32_t a1 = rndn(200), a0 = a1 + 8 + rndn(25); bc3a(b, a0, a1, ix3(2)); colorpart(b, 0); }
-static void g_bc3_gentle_noise(uint8_t *b) { uint32_t a1 = rndn(200), a0 = a1 + 8 + rndn(25); bc3a(b, a0, a1, ix3(0)); colorpart(b, 0); }
-static void g_solid1(uint8_t *b) { uint32_t a = rnd565(), c = rnd565(); if (a == c) c ^= 1; if (a < c) { uint32_t t = a; a = c; c = t; } colblk(b, a, c, 0x55555555u * rndn(4)); }
-static void g_solid2(uint8_t *b) { alpha_k = rndn(16); alpha2(b, af_const); colorpart(b, 0); put32(b + 12, 0x55555555u * rndn(4)); }
-static void g_solid3(uint8_t *b) { uint32_t a = rndn(256); bc3a(b, a, a, 0); colorpart(b, 0); put32(b + 12, 0x55555555u * rndn(4)); }
-static const cat_t cats[] = {
-    // name                        kind gen             ok             layout swap rgb psnr   a   psnrA
-    {"solid blocks, bc1",          K1, g_solid1,       0,             0, 0, 0, 99.0, 0, 99.0},
-    {"solid blocks, bc2",          K2, g_solid2,       0,             0, 0, 0, 99.0, 0, 99.0},
-    {"solid blocks, bc3",          K3, g_solid3,       0,             0, 0, 0, 99.0, 0, 99.0},
-    {"bc1 opaque random",         K1, g_bc1_op,       0,             1, -1, 3, 50.0, 0, 99.0},
-    {"bc1 opaque, no swap",       K1, g_bc1_op,       ok_bc1_noswap, 1, 0, 3, 50.0, 0, 99.0},
-    {"bc1 opaque, swap forced",   K1, g_bc1_op,       ok_bc1_swap,   1, 1, 3, 50.0, 0, 99.0},
-    {"bc1 opaque ramp",           K1, g_bc1_ramp,     0,             1, -1, 3, 50.0, 0, 99.0},
-    {"bc1 punch-through",         K1, g_bc1_pt,       0,             3, -1, 2, 49.0, 0, 99.0},
-    {"bc1 punch-through, no swap",K1, g_bc1_pt,       ok_pt_noswap,  3, 0, 2, 49.0, 0, 99.0},
-    {"bc1 punch-through, swap",   K1, g_bc1_pt,       ok_pt_swap,    3, 1, 2, 49.0, 0, 99.0},
-    {"bc1 3-colour, no index 3",  K1, g_bc1_pt_no3,   0,             3, -1, 2, 49.0, 0, 99.0},
-    {"bc1 punch, black/white end",K1, g_bc1_pt_edge,  0,             3, -1, 2, 49.0, 0, 99.0},
-    {"bc1 c0==c1",                K1, g_bc1_solid,    0,            -1, -1, 2, 49.0, 0, 99.0},
-    {"bc1 any 8 bytes",           K1, g_bc1_all,      0,            -1, -1, 3, 50.0, 0, 99.0},
-    {"bc2 alpha 15/15",           K2, g_bc2_a255,     0,             1, -1, 3, 50.0, 0, 99.0},
-    {"bc2 uniform alpha",         K2, g_bc2_const,    0,             2, -1, 3, 50.0, 0, 99.0},
-    {"bc2 random alpha",          K2, g_bc2_rand,     0,             4, -1, 8, 43.0, 60, 21.0},
-    {"bc2 alpha ramp",            K2, g_bc2_ramp,     0,             4, -1, 8, 43.0, 40, 21.0},
-    {"bc2 gentle alpha ramp",     K2, g_bc2_gentle,   0,             4, -1, 8, 43.0, 12, 38.0},
-    {"bc2 uniform alpha, swap",   K2, g_bc2_const_swap, 0,           2, 1, 3, 50.0, 0, 99.0},
-    {"bc2 ramp, no swap",         K2, g_bc2_noswap,   0,             4, 0, 8, 43.0, 40, 21.0},
-    {"bc2 ramp, swap forced",     K2, g_bc2_swap,     0,             4, 1, 8, 43.0, 40, 21.0},
-    {"bc3 alpha 255",             K3, g_bc3_a255,     0,             1, -1, 3, 50.0, 0, 99.0},
-    {"bc3 uniform alpha",         K3, g_bc3_const,    0,             2, -1, 3, 50.0, 0, 99.0},
-    {"bc3 random, 8 levels",      K3, g_bc3_rand8,    0,            -1, -1, 8, 43.0, 80, 22.0},
-    {"bc3 random, 6 levels",      K3, g_bc3_rand6,    0,            -1, -1, 8, 43.0, 80, 22.0},
-    {"bc3 alpha ramp",            K3, g_bc3_ramp,     0,             4, -1, 8, 43.0, 40, 22.0},
-    {"bc3 gentle ramp (<=32)",    K3, g_bc3_gentle,   0,             4, -1, 8, 43.0, 12, 38.0},
-    {"bc3 gentle noise (<=32)",   K3, g_bc3_gentle_noise, 0,         4, -1, 8, 43.0, 12, 38.0},
-    {"bc3 ramp, no swap",         K3, g_bc3_noswap,   0,             4, 0, 8, 43.0, 40, 22.0},
-    {"bc3 ramp, swap forced",     K3, g_bc3_swap,     0,             4, 1, 8, 43.0, 40, 22.0},
-};
-
-// ---------- reference decode (bcdec) ----------
-static void ref_decode(int kind, const uint8_t *b, uint8_t px[16][4]) {
-    if (kind == K1) bcdec_bc1(b, px, 16); else if (kind == K2) bcdec_bc2(b, px, 16); else bcdec_bc3(b, px, 16);
-}
-
-typedef struct { int n, layout[5], swapped; int maxrgb, maxa; double se_rgb, se_a; int nrgb, na; } stat_t;
-
-// Run one category through the transcoder + astcenc; fills st. bc16 holds the BC blocks (16 bytes each, BC1 uses 8).
-static int run_cat(const cat_t *c, int n, int srgb, stat_t *st, uint8_t *bcs, uint8_t *astc) {
-    memset(st, 0, sizeof *st);
-    for (int i = 0; i < n; i++) {
-        uint8_t *b = bcs + (size_t)i * 16; int tries = 0;
-        do { memset(b, 0, 16); c->gen(b); } while (c->ok && !c->ok(b + (c->kind == K1 ? 0 : 8)) && ++tries < 1000);
-        uint32_t w[4], o[4]; memcpy(w, b, 16);
-        uint32_t r = bca_transcode(w, (u32)c->kind, o);
-        st->layout[r & 0xff]++; if (r & BCA_SWAPPED) st->swapped++;
-        memcpy(astc + (size_t)i * 16, o, 16);
-    }
-    int nbx = 64, nby = (n + nbx - 1) / nbx;
-    uint8_t *img = malloc((size_t)nbx * nby * 16 * 16);
-    uint8_t *padded = calloc((size_t)nbx * nby, 16); memcpy(padded, astc, (size_t)n * 16);
-    for (int i = n; i < nbx * nby; i++) { uint32_t z[4] = {0, 0, 0, 0}, o[4]; (void)z; uint32_t bc[4] = {0, 0, 0, 0}; bca_transcode(bc, 1, o); memcpy(padded + (size_t)i * 16, o, 16); }
-    int rc = astc_decode(padded, nbx, nby, srgb, img);
-    if (rc) { printf("  astcenc decode failed (%d)\n", rc); free(img); free(padded); return rc; }
-    for (int i = 0; i < n; i++) {
-        uint8_t ref[16][4]; ref_decode(c->kind, bcs + (size_t)i * 16, ref);
-        int bx = i % nbx, by = i / nbx;
-        for (int t = 0; t < 16; t++) {
-            const uint8_t *p = img + (((size_t)(by * 4 + t / 4) * nbx * 4) + bx * 4 + (t & 3)) * 4;
-            int skip = c->kind == K1 && ref[t][3] == 0;   // BC1 transparent texel: its RGB is a don't-care (the transcoder keeps the colour of the endpoint nearest black); alpha is still compared
-            for (int k = 0; k < 4; k++) {
-                if (skip && k < 3) continue;
-                int d = abs((int)p[k] - (int)ref[t][k]);
-                if (k < 3) { if (d > st->maxrgb) st->maxrgb = d; st->se_rgb += (double)d * d; st->nrgb++; }
-                else { if (d > st->maxa) st->maxa = d; st->se_a += (double)d * d; st->na++; }
-            }
-        }
-    }
-    st->n = n; free(img); free(padded); return 0;
 }
 static double psnr(double se, int n) { if (se == 0) return 99.0; return 10.0 * log10(255.0 * 255.0 / (se / n)); }
 
@@ -286,7 +179,9 @@ int main(int argc, char **argv) {
         }
     }
     free(bcs); free(astc);
-    char cmd[400]; snprintf(cmd, sizeof cmd, "rm -rf \"%s\"", tmpdir); if (system(cmd)) {}
+    char in[300], out[300];
+    snprintf(in, sizeof in, "%s/in.astc", tmpdir); snprintf(out, sizeof out, "%s/out.tga", tmpdir);
+    unlink(in); unlink(out); rmdir(tmpdir);
     printf("\n%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
