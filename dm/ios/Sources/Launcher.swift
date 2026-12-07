@@ -35,9 +35,9 @@ private struct CloudSavesSection: View {
                     .disabled(checking)
             }
         } footer: {
-            Text(note.isEmpty
+            Text(dmThai(note.isEmpty
                  ? "Choose a folder in iCloud Drive, and the same one in the Mac app's Cloud saves. The save comes in when the game starts and goes out after each save; a save that is replaced is kept in save-backups."
-                 : note)
+                 : note))
         }
     }
 }
