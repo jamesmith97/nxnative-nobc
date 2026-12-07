@@ -158,7 +158,7 @@ class Scan(Base):
             original = romfs.parent / 'romfs-original'
             romfs.rename(original)
             romfs.symlink_to(external / '0' / 'romfs', target_is_directory=True)
-            with self.assertRaisesRegex(pack_dump.Error, 'DLC source entries must not be symlinks'):
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS must be a real directory'):
                 pack_dump.scan(self.dump)
             romfs.unlink()
             original.rename(romfs)
