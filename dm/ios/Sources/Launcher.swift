@@ -138,7 +138,7 @@ private struct LauncherView: View {
             }
             Text(dmThai((info("CFBundleDisplayName") as? String) ?? "Game"))
                 .font(.title.weight(.bold)).multilineTextAlignment(.center)
-            Text(dmThai("Version \\((info("CFBundleShortVersionString") as? String) ?? \"\"))"))
+            Text(dmThai("Version \((info("CFBundleShortVersionString") as? String) ?? "")"))
                 .font(.callout).foregroundStyle(.secondary)
             playButton
         }
