@@ -552,6 +552,7 @@ class DlcExtractionCache(unittest.TestCase):
             def fake_run(argv, log, **kwargs):
                 calls.append(tuple(argv))
                 out = Path(argv[4])
+                out.parent.mkdir(parents=True, exist_ok=True)
                 source = root / f'generated-{len(calls)}'
                 source.mkdir()
                 (source / 'marker').write_text(str(len(calls)))
