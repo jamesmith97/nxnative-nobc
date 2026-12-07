@@ -380,16 +380,8 @@ namespace Ryujinx.Graphics.Shader.CodeGen.Spirv
 
                     SpvInstruction condition = context.Get(AggregateType.Bool, e.Block.Condition);
 
-                    // Resolve every target label before emitting OpSelectionMerge.
-                    // Label() appends an instruction to the module stream; creating a
-                    // target after OpSelectionMerge would break SPIR-V's required
-                    // OpSelectionMerge / OpBranchConditional adjacency.
-                    SpvInstruction mergeLabel = context.GetNextLabel(mergeBlock);
-                    SpvInstruction trueLabel = context.GetNextLabel(ifTrueBlock);
-                    SpvInstruction falseLabel = context.GetNextLabel(ifFalseBlock);
-
-                    context.SelectionMerge(mergeLabel, SelectionControlMask.MaskNone);
-                    context.BranchConditional(condition, trueLabel, falseLabel);
+                    context.SelectionMerge(context.GetNextLabel(mergeBlock), SelectionControlMask.MaskNone);
+                    context.BranchConditional(condition, context.GetNextLabel(ifTrueBlock), context.GetNextLabel(ifFalseBlock));
                 }
                 else if (e.Block.Type == AstBlockType.ElseIf)
                 {
@@ -401,13 +393,8 @@ namespace Ryujinx.Graphics.Shader.CodeGen.Spirv
 
                     loopTargets.Add(e.Block, (context.NewBlock(), continueTarget));
 
-                    // Resolve the loop targets before OpLoopMerge for the same
-                    // structured-control-flow adjacency requirement.
-                    SpvInstruction mergeLabel = context.GetNextLabel(mergeBlock);
-                    SpvInstruction loopLabel = context.GetFirstLabel(e.Block);
-
-                    context.LoopMerge(mergeLabel, continueTarget, LoopControlMask.MaskNone);
-                    context.Branch(loopLabel);
+                    context.LoopMerge(context.GetNextLabel(mergeBlock), continueTarget, LoopControlMask.MaskNone);
+                    context.Branch(context.GetFirstLabel(e.Block));
                 }
 
                 context.EnterBlock(e.Block);
