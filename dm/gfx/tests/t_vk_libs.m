@@ -3,8 +3,10 @@
 //   · five tiny libraries are built with the Metal compiler, two functions in each of the first four and one in the last, and loaded through DM_MSL_DIR as the host does
 //   · every function is found in its own library, the first library is g_lib, a name no library has resolves to nothing, and a gap in the numbering ends the search
 #include "../vk/hle_vk.m"
-#include <stdarg.h>
 #include <sys/stat.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
 int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
 void *front_metal_layer(void) { return NULL; }
 module_t *module_of(const void *p) { (void)p; return NULL; }
@@ -16,9 +18,22 @@ int dm_opmode(void) { return 1; }
 static int checks, fails;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL: " __VA_ARGS__); fputc('\n', stderr); } } while (0)
 
-static int sh(const char *fmt, ...) {   // a shell command, 0 on success
-    char cmd[2048]; va_list ap; va_start(ap, fmt); vsnprintf(cmd, sizeof cmd, fmt, ap); va_end(ap);
-    return system(cmd);
+static int run(char *const argv[], const char *cwd, int quiet) {
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        if (cwd && chdir(cwd) != 0) _exit(127);
+        if (quiet) {
+            int fd = open("/dev/null", O_WRONLY);
+            if (fd < 0 || dup2(fd, STDOUT_FILENO) < 0 || dup2(fd, STDERR_FILENO) < 0) _exit(127);
+            if (fd > STDERR_FILENO) close(fd);
+        }
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    int status = 0;
+    if (waitpid(pid, &status, 0) != pid) return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128;
 }
 
 int main(void) {
@@ -32,11 +47,22 @@ int main(void) {
         for (int k = 2 * i; k < 2 * i + 2 && k < 9; k++) fprintf(f, "vertex float4 vk_k%d(uint v [[vertex_id]]) { return float4(float(v + %d)); }\n", k, k);
         fclose(f);
         char nm[40]; if (i) snprintf(nm, sizeof nm, "vk_shaders.%d.metallib", i); else snprintf(nm, sizeof nm, "vk_shaders.metallib");
-        int rc = sh("cd %s && xcrun -sdk macosx metal -c l%d.metal -o l%d.air 2>/dev/null && xcrun -sdk macosx metallib l%d.air -o vk/%s 2>/dev/null", dir, i, i, i, nm);
+        char metal_src[32], metal_air[32], metal_lib[80];
+        snprintf(metal_src, sizeof metal_src, "l%d.metal", i);
+        snprintf(metal_air, sizeof metal_air, "l%d.air", i);
+        snprintf(metal_lib, sizeof metal_lib, "vk/%s", nm);
+        char *compile[] = {"xcrun", "-sdk", "macosx", "metal", "-c", metal_src, "-o", metal_air, NULL};
+        char *link[] = {"xcrun", "-sdk", "macosx", "metallib", metal_air, "-o", metal_lib, NULL};
+        int rc = run(compile, dir, 1);
+        if (rc == 0) rc = run(link, dir, 1);
         CHECK(rc == 0, "library %d is built", i);
     }
-    sh("cd %s/vk && cp vk_shaders.4.metallib vk_shaders.6.metallib", dir);   // beyond the gap: not loaded
-    sh("echo '# test table' > %s/vk/vk_shaders.tsv", dir);
+    char *copy[] = {"cp", "vk_shaders.4.metallib", "vk_shaders.6.metallib", NULL};
+    CHECK(run(copy, vk, 0) == 0, "library beyond the gap is copied");
+    char table[1200]; snprintf(table, sizeof table, "%s/vk/vk_shaders.tsv", dir);
+    FILE *tf = fopen(table, "w");
+    CHECK(tf != NULL, "shader table is created");
+    if (tf) { fputs("# test table\n", tf); fclose(tf); }
     setenv("DM_MSL_DIR", dir, 1);
     @autoreleasepool {
         dev_init();
@@ -51,7 +77,8 @@ int main(void) {
         CHECK([lib_of(@"vk_k0") newFunctionWithName:@"vk_k8"] == nil, "a function is not found in another library");
         CHECK([lib_of(@"vk_nothing") newFunctionWithName:@"vk_nothing"] == nil, "a name no library has resolves to nothing");
     }
-    sh("rm -rf %s", dir);
+    char *remove[] = {"rm", "-rf", dir, NULL};
+    CHECK(run(remove, NULL, 1) == 0, "temporary folder is removed");
     fprintf(stderr, "t_vk_libs: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
