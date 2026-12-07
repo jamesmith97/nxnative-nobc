@@ -560,7 +560,7 @@ def pack_dlc(n, app, dlc, aoc, say=print):   # {DLC title ID: package} → aoc/<
         # Only prune files this packer owns. An AOC folder can also contain user notes or
         # unrelated files; directories and unknown names are not stale DLC images.
         for f in aoc.iterdir():
-            match = re.fullmatch(r'([0-9]+)\\.img(?:\\.(?:inputs\\.json|formats))?', f.name)
+            match = re.fullmatch(r'([0-9]+)\.img(?:\.(?:inputs\.json|formats))?', f.name)
             if match and f.name.split('.img', 1)[0] + '.img' not in want:
                 _remove_entry(f)
     for name, k in want.items(): pack(n, k.romfs, aoc / name, say)
