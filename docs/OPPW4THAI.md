@@ -148,3 +148,13 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Re-fetched all three changed files at PR head `bc2c5e5a048c703703edafa4490f2556de81fb29` and confirmed the code, test and documentation are present. GitHub currently reports no push runs, pull-request runs or combined status for that head; this is not a passing CI result.
 - PR #1 remains open and Draft. No ONE PIECE source package or reference IPA has been supplied in the current conversation files (only the project screenshot is attached), so game metadata survey remains blocked. No IPA build, signing, installation or merge was started.
 
+### In-flight upload cleanup race fix (2026-12-08)
+
+- Found a race in which a new upload could trigger expiry cleanup while an older request was still streaming a chunk to a temporary file. The session's last acknowledged state could be older than the TTL even though a live request was using its directory.
+- Added a process-local active-write registry around the streaming portion of `do_PUT()`. Expiry cleanup skips sessions with active chunk writes; the request still uses the existing lock only for state transitions, so unrelated uploads are not serialized for the duration of network I/O.
+- The registry uses a per-session reference count rather than a set, because two concurrent chunk requests for one upload ID must not let the first finishing request unregister the second.
+- Added `test_cleanup_skips_session_with_inflight_chunk_write`, which verifies cleanup retains the session while two writes are active, retains it after one completes, and removes it only after the last active write is gone.
+- Commits: `04f00e5` (active-write guard), `5088433` (initial cleanup regression), `855785a` (reference-count concurrency correction), `0b115ec` (overlapping-write test), `4e7fe1a` (API documentation).
+- Re-fetched server, regression test and API documentation at the current PR head and confirmed the code paths and test are present. GitHub reports no push or pull-request workflow runs and no combined status for this head; CI is still pending and must not be described as passing.
+- PR #1 remains Open / Draft and unmerged. No ONE PIECE Japan source package or reference IPA bytes are available for source survey; no title ID, base/update/DLC relationship or profile is asserted. No IPA build, signing, installation or merge was started.
+
