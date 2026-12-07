@@ -55,10 +55,10 @@ private func gameMenuItems() -> [UIMenuElement] {
     }
     if !placed { items.insert(UIMenu(options: .displayInline, children: [layout]), at: 0) }
     if PrewarmUpload.available {
-        let upload = UIAction(title: PrewarmUpload.label, state: PrewarmUpload.enabled ? .on : .off) { _ in
+        let upload = UIAction(title: dmThai(PrewarmUpload.label), state: PrewarmUpload.enabled ? .on : .off) { _ in
             PrewarmUpload.setEnabled(!PrewarmUpload.enabled)
         }
-        upload.subtitle = PrewarmUpload.detail
+        upload.subtitle = dmThai(PrewarmUpload.detail)
         items.append(UIMenu(options: .displayInline, children: [upload]))
     }
     // First, above the layout and the settings: it is the one mid-game action a player reaches for often
