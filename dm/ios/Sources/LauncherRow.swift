@@ -84,6 +84,9 @@ func dmThai(_ value: String) -> String {
         "Downloaded list active (":"เปิดใช้รายการที่ดาวน์โหลดแล้ว (",
         " pipelines).":" ไปป์ไลน์)",
         "Downloaded prewarm list active.":"เปิดใช้รายการเตรียม Shader ที่ดาวน์โหลดแล้ว",
+        "Checking GitHub…":"กำลังตรวจสอบ GitHub…",
+        "Already up to date.":"เป็นรายการเวอร์ชันล่าสุดอยู่แล้ว",
+        "No online prewarm list for this game yet.":"ยังไม่มีรายการเตรียม Shader ออนไลน์สำหรับเกมนี้",
         "Show this window at launch":"แสดงหน้าต่างนี้เมื่อเปิดแอป",
         "Render scale":"สเกลการเรนเดอร์","Rumble cutoff":"เกณฑ์เริ่มแรงสั่น",
         "Frame-rate counter":"ตัวแสดงอัตราเฟรม","Picture shape":"สัดส่วนภาพ",
@@ -108,6 +111,17 @@ func dmThai(_ value: String) -> String {
     if value.hasPrefix("Downloaded list active ("), value.hasSuffix(" pipelines).") {
         let count = String(value.dropFirst("Downloaded list active (".count).dropLast(" pipelines).".count))
         return "เปิดใช้รายการที่ดาวน์โหลดแล้ว (" + count + " ไปป์ไลน์)"
+    }
+    if value.hasPrefix("Updated ("), value.hasSuffix(" pipelines). New pipelines prepare on next launch.") {
+        let count = String(value.dropFirst("Updated (".count).dropLast(" pipelines). New pipelines prepare on next launch.".count))
+        return "อัปเดตแล้ว (" + count + " ไปป์ไลน์) ไปป์ไลน์ใหม่จะเริ่มเตรียมเมื่อเปิดเกมครั้งถัดไป"
+    }
+    if value.hasPrefix("Already up to date ("), value.hasSuffix(" pipelines).") {
+        let count = String(value.dropFirst("Already up to date (".count).dropLast(" pipelines).".count))
+        return "เป็นรายการเวอร์ชันล่าสุดอยู่แล้ว (" + count + " ไปป์ไลน์)"
+    }
+    if value.hasPrefix("Update failed: ") {
+        return "อัปเดตไม่สำเร็จ: " + String(value.dropFirst("Update failed: ".count))
     }
     if value.hasPrefix("This iPhone's: ") {
         return "ข้อมูลบันทึกใน iPhone: " + String(value.dropFirst("This iPhone's: ".count))
