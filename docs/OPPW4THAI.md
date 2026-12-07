@@ -106,3 +106,13 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Audited direct SwiftUI string literals in Launcher, LauncherRow, PrewarmUpload, and GameMenu: the source scan found no English-only literal matches in those four files.
 - Latest changes are committed to the intake branch. GitHub reports no workflow runs and no combined status for the tested commit SHAs, so all new tests remain unverified until CI executes.
 - No ONE PIECE source or reference IPA bytes have been provided to this branch; title ID, region, package relationships and IPA size remain unverified. No build, signing, installation or merge has been performed.
+
+### RomFS image safety follow-up (2026-12-08)
+
+- Source review found that the RomFS packer followed symbolic links while enumerating the source tree and opening file contents. A linked file or directory could therefore cause data outside the selected RomFS root to be packed.
+- Updated source enumeration and cache identity to use non-following metadata checks; symbolic links and non-regular entries are rejected. File copying uses a no-follow open where the platform supports it and verifies the opened descriptor is a regular file.
+- Added regression coverage for file, directory and root symlinks, plus simulated write failure. The failure test verifies the previously published image remains intact and temporary image/sidecar files are cleaned.
+- Added a dedicated GitHub Actions workflow for the RomFS identity and source-safety tests. CI execution is pending; these changes are not yet marked as passing.
+- Cache reuse still requires an exact source digest plus the published image's file identity. A failed publication may leave the prior image in place, but its old sidecar will not authorize reuse if the image identity no longer matches.
+- No game dump or reference IPA was available for source survey. No title ID or package relationship is asserted; no IPA build, signing, installation or merge was started.
+
