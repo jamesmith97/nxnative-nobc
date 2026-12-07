@@ -194,3 +194,10 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Added regression tests for a symlinked file inside RomFS, a symlinked directory inside RomFS, and a symlinked RomFS root. Each test asserts packing is rejected and no output image is published.
 - These tests cover the intended boundary between the extracted game-data tree and paths outside it. They are committed but not yet reported as passing because GitHub Actions has not produced a run for the current head.
 - Commit: recorded in the current PR branch after the test update.
+
+
+### RomFS special-file regression coverage (2026-12-08)
+
+- Extended the dedicated RomFS identity/source-safety regression suite with a FIFO (named pipe) case.
+- The test verifies that source enumeration and packing reject a FIFO as a non-regular filesystem entry, and that no output image is published.
+- The regression is committed but has not been executed in this session; GitHub Actions must report a completed run before it can be marked as passing.
