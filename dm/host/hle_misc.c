@@ -23,7 +23,13 @@ static void aoc_load(void) {
         why = dir; DIR *d = opendir(dir); struct dirent *ent;
         while (d && (ent = readdir(d))) {
             char *end; long i = strtol(ent->d_name, &end, 10);
-            if (ent->d_name[0] >= '1' && ent->d_name[0] <= '9' && (!*end || !strcmp(end, ".img")) && i >= 1 && i <= 2000) seen[i] = 1;
+            if (ent->d_name[0] < '1' || ent->d_name[0] > '9' || (*end && strcmp(end, ".img")) || i < 1 || i > 2000) continue;
+            // List only entries the mount path can actually consume: N/ must be a directory, N.img a regular image. Ignore dangling names, FIFOs and other unrelated files.
+            char path[PATH_MAX]; struct stat st;
+            int len = snprintf(path, sizeof path, "%s/%s", dir, ent->d_name);
+            if (len > 0 && (size_t)len < sizeof path && !stat(path, &st) &&
+                ((!*end && S_ISDIR(st.st_mode)) || (!strcmp(end, ".img") && S_ISREG(st.st_mode))))
+                seen[i] = 1;
         }
         if (d) closedir(d);
         for (int i = 1; i <= 2000; i++) if (seen[i]) g_aoc[g_naoc++] = i;
