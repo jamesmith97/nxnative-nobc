@@ -68,3 +68,8 @@ The intake API accepts only preflight methods in its explicit allowlist (GET, PO
 ### Expiry cleanup behavior
 
 The cleanup helper distinguishes an omitted timestamp from an explicit timestamp of zero. This makes expiry behavior deterministic in tests and avoids replacing valid epoch-based test inputs with the current wall clock.
+
+
+### Upload file-index validation
+
+The intake endpoint validates a requested file index against the manifest before it begins reading a chunk body. An out-of-range index is rejected with HTTP 400 without creating a temporary chunk or part file.
