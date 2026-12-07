@@ -97,10 +97,12 @@ static int romfs_id_check(const char *expected_path, const char *image_path, rom
 // The player-facing text for a verdict other than OK / NONE. bundle_id names the app in the command that puts the right image on the phone.
 __attribute__((unused)) static void romfs_id_message(int rc, const romfs_id *want, const romfs_id *got, const char *bundle_id, char *buf, size_t cap) {
     char w[160]; snprintf(w, sizeof w, "%s %s (build %s, %" PRIu64 " bytes, index %016" PRIx64 ")", want->title, want->version, want->build, want->size, want->index);
-    const char *what = rc == ROMFS_ID_MISSING ? "There is no game file image on this device." : rc == ROMFS_ID_UNREADABLE ? "The game file image on this device is incomplete or invalid."
-                     : rc == ROMFS_ID_DIFFERENT ? "The game file image on this device is for another version." : "This app's game file identity (romfs.id) cannot be read; install the app again.";
-    int n = snprintf(buf, cap, "%s Expected: %s.", what, w);
+    const char *what = rc == ROMFS_ID_MISSING ? "ไม่พบไฟล์ภาพเกมบนอุปกรณ์นี้"
+                     : rc == ROMFS_ID_UNREADABLE ? "ไฟล์ภาพเกมบนอุปกรณ์นี้ไม่สมบูรณ์หรือไม่ถูกต้อง"
+                     : rc == ROMFS_ID_DIFFERENT ? "ไฟล์ภาพเกมบนอุปกรณ์นี้เป็นของเกมคนละเวอร์ชัน"
+                     : "ไม่สามารถอ่านข้อมูลระบุตัวตนไฟล์เกมของแอปนี้ (romfs.id) ได้ โปรดติดตั้งแอปอีกครั้ง";
+    int n = snprintf(buf, cap, "%s คาดว่าต้องใช้: %s.", what, w);
     if (rc == ROMFS_ID_DIFFERENT && n > 0 && (size_t)n < cap) n += snprintf(buf + n, cap - (size_t)n, " Found: %" PRIu64 " bytes, index %016" PRIx64 ".", got->size, got->index);
     if (rc != ROMFS_ID_BAD && n > 0 && (size_t)n < cap)
-        snprintf(buf + n, cap - (size_t)n, " On the Mac run: scripts/push_romfs.sh <device UDID> %s <RomFS.img> (build_ipa_from_nsp.py prints the whole command).", bundle_id);
+        snprintf(buf + n, cap - (size_t)n, " บน Mac ให้รัน: scripts/push_romfs.sh <device UDID> %s <RomFS.img> (build_ipa_from_nsp.py จะแสดงคำสั่งทั้งหมด).", bundle_id);
 }
