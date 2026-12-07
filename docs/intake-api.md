@@ -12,7 +12,7 @@ does not read a multi-gigabyte file into RAM.
 - `NXNATIVE_MAX_FILE_BYTES`: default 80 GiB.
 - `NXNATIVE_MAX_TOTAL_BYTES`: default 100 GiB.
 - `NXNATIVE_CHUNK_BYTES`: default 16 MiB; allowed 1–64 MiB.
-- `NXNATIVE_UPLOAD_TTL_SECONDS`: default 24 hours.
+- `NXNATIVE_UPLOAD_TTL_SECONDS`: default 24 hours of inactivity since the last successfully acknowledged state update (not a hard limit from session creation).
 - `PORT`: default 8080.
 
 Never put the bearer token in the static browser page or source control. A
