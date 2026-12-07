@@ -24,7 +24,7 @@ enum GameMenuText: Int, CaseIterable {
         let lines = (payload ?? "").replacingOccurrences(of: "\\n", with: "\n").components(separatedBy: "\n")
         guard label.rawValue < lines.count else { return label.english }
         let text = lines[label.rawValue].trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? label.english : text
+        return text.isEmpty ? label.english : dmThai(text)
     }
 
     var text: String { Self.line(self, in: getenv("DM_GAME_MENU_TEXT").flatMap { String(validatingCString: $0) }) }
