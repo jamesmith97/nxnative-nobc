@@ -1289,6 +1289,26 @@ class ExternalDlc(Base):
         self.assertEqual(nsp.stage_external_dlc(self.work, self.source), staged)
         self.assertEqual((staged / '1.img').read_bytes(), one.read_bytes())
 
+    def test_source_and_image_symlinks_are_rejected(self):
+        one = self.image('1.img', b'original')
+        outside = self.dir / 'outside.img'
+        shutil.copyfile(one, outside)
+        link = self.source / '2.img'
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest('symlinks are unavailable')
+        with self.assertRaisesRegex(nsp.BuildError, r'image must not be a symlink'):
+            nsp.stage_external_dlc(self.work, self.source)
+        self.assertFalse((self.work / 'external-dlc.partial').exists())
+        link.unlink()
+
+        moved = self.dir / 'real-source'
+        self.source.rename(moved)
+        self.source.symlink_to(moved, target_is_directory=True)
+        with self.assertRaisesRegex(nsp.BuildError, r'must be a real directory'):
+            nsp.stage_external_dlc(self.work, self.source)
+
     def test_invalid_index_is_rejected(self):
         img = self.image('2001.img', b'dlc')
         with self.assertRaisesRegex(nsp.BuildError, r'indices 1 to 2000: .*2001\.img'):
