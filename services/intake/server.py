@@ -58,6 +58,11 @@ def read_state(folder: Path) -> dict[str, Any]:
 
 
 def save_state(folder: Path, state: dict[str, Any]) -> None:
+    state_path = folder / "state.json"
+    if state_path.exists():
+        state["updated_at"] = time.time()
+    else:
+        state.setdefault("updated_at", state.get("created_at", time.time()))
     tmp = folder / "state.tmp"
     tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
     tmp.replace(folder / "state.json")
@@ -72,7 +77,8 @@ def cleanup_expired(now: float | None = None) -> int:
         for folder in ROOT.iterdir():
             if folder.is_dir() and ID.fullmatch(folder.name):
                 try:
-                    if now - read_state(folder)["created_at"] > TTL:
+                    state = read_state(folder)
+                    if now - state.get("updated_at", state["created_at"]) > TTL:
                         shutil.rmtree(folder)
                         removed += 1
                 except (OSError, KeyError, ValueError, json.JSONDecodeError):
