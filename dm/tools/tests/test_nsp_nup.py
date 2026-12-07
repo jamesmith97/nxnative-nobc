@@ -935,7 +935,7 @@ class Programs(Base):
         aoc = self.out() / 'aoc'; aoc.mkdir(parents=True)
         (aoc / '9.img').write_bytes(b'stale image')
         (aoc / '9.img.inputs.json').write_text('{}')
-        (aoc / '9.img.formats').write_text('0 0\\n')
+        (aoc / '9.img.formats').write_text('0 0')
         (aoc / 'README.txt').write_text('user note')
         (aoc / 'user-folder').mkdir()
         (aoc / 'user-folder/keep.txt').write_text('keep')
