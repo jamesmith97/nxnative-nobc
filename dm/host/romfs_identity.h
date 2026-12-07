@@ -89,8 +89,9 @@ static int romfs_id_check(const char *expected_path, const char *image_path, rom
     char text[512]; memset(want, 0, sizeof *want); memset(got, 0, sizeof *got);
     FILE *f = fopen(expected_path, "r");
     if (!f) return errno == ENOENT ? ROMFS_ID_NONE : ROMFS_ID_BAD;
-    size_t n = fread(text, 1, sizeof text - 1, f); fclose(f); text[n] = 0;
-    if (!romfs_id_parse(text, want)) return ROMFS_ID_BAD;
+    size_t n = fread(text, 1, sizeof text - 1, f); int read_error = ferror(f); int extra = !feof(f); fclose(f); text[n] = 0;
+    // The packaged identity is exactly one newline-terminated ASCII record. Do not accept a valid prefix with trailing data or a truncated oversized file.
+    if (read_error || extra || !n || text[n - 1] != '\n' || !romfs_id_parse(text, want)) return ROMFS_ID_BAD;
     if (!romfs_id_of_image(image_path, got)) return errno == ENOENT ? ROMFS_ID_MISSING : ROMFS_ID_UNREADABLE;
     return romfs_id_same(want, got) ? ROMFS_ID_OK : ROMFS_ID_DIFFERENT;
 }
