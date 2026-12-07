@@ -176,3 +176,13 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Commits: `9763887` (strict schema type check), `bdbd045` (regression test).
 - Files are committed to the PR branch. CI/runtime test result remains unverified until a GitHub Actions run reports completion; no run is claimed as passing.
 
+
+
+### Early rejection of invalid upload file indexes (2026-12-08)
+
+- Hardened `do_PUT()` to validate the requested file index against the manifest while holding the session lock, before registering an active write or reading the request body.
+- This prevents out-of-range file indexes from consuming a chunk body or creating temporary files; the request returns HTTP 400.
+- Added `test_rejects_file_index_outside_manifest_before_reading_chunk`, which checks the status, absence of temporary/part files, and cleanup of the active-write counter.
+- Updated `docs/intake-api.md` with the early-rejection behavior.
+- Commits: `2275f99` (server guard), `f3aec99` (regression test), `b512a60` (API docs).
+- GitHub Actions has not yet reported a run for the resulting head; the regression is committed but not marked as passing.
