@@ -53,7 +53,7 @@ func dmThai(_ value: String) -> String {
         "Up to one frame more display latency.":"อาจเพิ่มความหน่วงในการแสดงผลได้สูงสุดหนึ่งเฟรม",
         "Keeps a pipeline archive; uses more memory.":"เก็บคลัง Pipeline ไว้และใช้หน่วยความจำเพิ่มขึ้น",
         "The first start waits a few minutes for it, once.":"การเปิดเกมครั้งแรกจะใช้เวลารอสักครู่เพื่อเตรียมข้อมูล ขั้นตอนนี้เกิดขึ้นครั้งเดียว",
-        "กำหนดตอนเปิดเกม":"กำหนดเมื่อเริ่มเกม"
+        "กำหนดตอนเปิดเกม":"กำหนดเมื่อเริ่มเกม",
         "Choose a user":"เลือกผู้เล่น","Choose who will play. Each user keeps separate progress.":"เลือกผู้เล่น แต่ละคนจะมีข้อมูลความคืบหน้าแยกกัน",
         "Add user":"เพิ่มผู้เล่น","Skip":"ข้าม","Save failed":"บันทึกไม่สำเร็จ"
     ]
