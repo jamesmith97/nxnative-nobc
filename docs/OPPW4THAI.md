@@ -78,3 +78,21 @@ These findings are source-level evidence. No IPA has yet been built or inspected
 ## Progress reporting
 
 Report completed work by verified milestones, not estimated percentages. Record CI results, commit IDs, source survey findings and unresolved blockers in the PR.
+
+## Latest implementation log (2026-12-08)
+
+### Completed source-level work
+
+- Added Thai translations for the remaining iOS boot, RomFS, DLC, program-selection, cloud-save and progress diagnostics on the intake branch.
+- Added iOS localization regression assertions for boot diagnostics, preserved C format tokens, cloud-save fallback messages, launcher progress text, VoiceOver labels and direct SwiftUI literals.
+- Added intake API regression coverage for bearer-token rejection, out-of-order chunk rejection, exact-origin CORS preflight, and immutability after integrity finalization.
+- Confirmed from repository source that the existing slim-IPA path supports external Documents/romfs.img with a per-build identity marker, and that the existing device transfer helper is not an iPhone-native import workflow.
+- Reconfirmed that the sample profile 01002B00111A2000 is Hyrule Warriors: Age of Calamity and must not be reused for ONE PIECE.
+
+### Verification and blockers
+
+- The two dedicated workflows are present on the branch: .github/workflows/intake-tests.yml and .github/workflows/ios-thai-regression.yml.
+- GitHub returned no workflow run and no combined status for the latest inspected commits. Regression tests have been added but are not reported as passing.
+- No supplied ONE PIECE Japan package bytes or verified reference IPA bytes are available in this branch context. Therefore no title ID, base/update/DLC relationship, archive structure or size baseline is asserted.
+- Intake remains a private prototype: a short-lived token broker, per-user quotas and operational controls are still required before public exposure.
+- No IPA build, signing, device installation or merge was started. PR #1 remains Draft.
