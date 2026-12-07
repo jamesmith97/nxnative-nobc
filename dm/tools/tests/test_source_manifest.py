@@ -32,6 +32,20 @@ class SourceManifestTests(unittest.TestCase):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 1, "files": [row("../game.nsp")]})
 
+    def test_rejects_control_characters_in_filename(self):
+        for name in ("game\\x00.nsp", "game\\n.nsp", "game\\x7f.nsp"):
+            with self.subTest(name=repr(name)), self.assertRaises(MODULE.ManifestError):
+                MODULE.validate_manifest({"schema": 1, "files": [row(name)]})
+
+    def test_rejects_non_nfc_filename(self):
+        with self.assertRaises(MODULE.ManifestError):
+            MODULE.validate_manifest({"schema": 1, "files": [row("cafe\\u0301.nsp")]})
+
+    def test_rejects_windows_ambiguous_trailing_filename_characters(self):
+        for name in ("game.nsp ", "game.nsp."):
+            with self.subTest(name=name), self.assertRaises(MODULE.ManifestError):
+                MODULE.validate_manifest({"schema": 1, "files": [row(name)]})
+
     def test_rejects_duplicate_names_case_insensitively(self):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 1, "files": [row(), row("GAME.NSP")]})
