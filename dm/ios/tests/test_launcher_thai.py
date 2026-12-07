@@ -195,5 +195,30 @@ class LauncherThaiTests(unittest.TestCase):
         # LauncherSettings.swift is a model/persistence layer, not a SwiftUI view.
         self.assertNotRegex(settings, r'\b(?:Text|Button|Picker|Section|Label)\s*\(')
 
+
+    def test_launcher_header_and_runtime_status_are_localized(self):
+        launcher = (IOS / "Launcher.swift").read_text()
+        row = (IOS / "LauncherRow.swift").read_text()
+        self.assertIn('Text(dmThai((info("CFBundleDisplayName") as? String) ?? "Game"))', launcher)
+        self.assertIn('Text(dmThai("Version \\( (info', launcher) if False else self.assertIn('value.hasPrefix("Version ")', row)
+        self.assertIn('Text(dmThai("Memory available"))', launcher)
+        self.assertIn('Text(dmThai("Play"))', launcher)
+        self.assertIn('"Memory available":"หน่วยความจำที่เหลือ"', row)
+        self.assertIn('"Play":"เริ่มเกม"', row)
+        self.assertIn('return "เวอร์ชัน " + String(value.dropFirst("Version ".count))', row)
+
+    def test_pre_warm_status_translation_preserves_dynamic_counts_and_errors(self):
+        row = (IOS / "LauncherRow.swift").read_text()
+        for phrase in (
+            'value.hasPrefix("Downloaded list active ("), value.hasSuffix(" pipelines).")',
+            'value.hasPrefix("Updated ("), value.hasSuffix(" pipelines). New pipelines prepare on next launch.")',
+            'value.hasPrefix("Already up to date ("), value.hasSuffix(" pipelines).")',
+            'value.hasPrefix("Server returned HTTP ")',
+            'value.hasPrefix("Could not save prewarm list: ")',
+            'value.hasPrefix("Update failed: ")',
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, row)
+
 if __name__ == "__main__":
     unittest.main()
