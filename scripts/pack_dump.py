@@ -85,6 +85,30 @@ def is_dump(folder):   # whether a folder has the layout above: a base game's co
     return any(is_version(p) for p in ups)
 
 
+def validate_source_tree(src):
+    """Reject symlinks in a selected base/update tree before any packer reads through them."""
+    if src.is_symlink() or not src.is_dir():
+        raise Error(f'{src}: game version source must be a real directory')
+    for name in ('exefs', 'romfs'):
+        root = src / name
+        if root.is_symlink() or not root.is_dir():
+            raise Error(f'{root}: {name} must be a real directory')
+        for path in root.rglob('*'):
+            if path.is_symlink():
+                raise Error(f'{path}: game source entries must not be symlinks')
+    control = src / 'control'
+    if control.is_symlink():
+        raise Error(f'{control}: control source must not be a symlink')
+    if control.is_dir():
+        for path in control.rglob('*'):
+            if path.is_symlink():
+                raise Error(f'{path}: control source entries must not be symlinks')
+    for name in ('control.nacp', 'icon.jpg'):
+        path = src / name
+        if path.is_symlink():
+            raise Error(f'{path}: control source files must not be symlinks')
+
+
 def identities(dump, app, vers):
     """(application owner ID, add-on content base ID) from the dump's selected control metadata (newest update, then base),
     falling back to owner = app & ~0xFFF and aoc_base = owner + 0x1000 (matching pack_nup.py)."""
@@ -100,7 +124,11 @@ def scan(dump):
     """What a dump folder holds: (title ID, {update version: its folder}, {DLC title ID: its RomFS folder}). The title ID is the base game's program ID, else the newest whole update's"""
     if not is_dump(dump): raise Error(f'{dump}: no base/exefs/main.npdm with a RomFS in base/ or updates/<version>/, nor exefs/main.npdm and romfs in the folder or in updates/<version>/')
     vers = updates(dump)
-    app = program_id((base_of(dump) or max((p for p in vers.values() if is_version(p)), key=lambda p: int(p.name))) / 'exefs/main.npdm')
+    base = base_of(dump)
+    selected = ([base] if base else []) + list(vers.values())
+    for src in selected:
+        validate_source_tree(src)
+    app = program_id((base or max((p for p in vers.values() if is_version(p)), key=lambda p: int(p.name))) / 'exefs/main.npdm')
     if app & 0x800: raise Error(f'{dump}: base program ID {app:016X} is not a base title ID')
     owner, aoc_base = identities(dump, app, vers)
     dlc = {}
