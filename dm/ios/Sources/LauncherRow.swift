@@ -108,7 +108,7 @@ func dmThai(_ value: String) -> String {
     if let translated = exact4[value] { return translated }
     if let translated = exact5[value] { return translated }
     if value.hasPrefix("Downloaded list active ("), value.hasSuffix(" pipelines).") {
-        let count = value.dropFirst("Downloaded list active (".count).dropLast(" pipelines).".count)
+        let count = String(value.dropFirst("Downloaded list active (".count).dropLast(" pipelines).".count))
         return "เปิดใช้รายการที่ดาวน์โหลดแล้ว (" + count + " ไปป์ไลน์)"
     }
     if value.hasPrefix("Version ") { return "เวอร์ชัน " + String(value.dropFirst("Version ".count)) }
