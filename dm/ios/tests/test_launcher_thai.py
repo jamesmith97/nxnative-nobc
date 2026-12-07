@@ -244,5 +244,11 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertNotIn('@"Screenshot not saved"', runtime)
         self.assertNotIn('@"Save failed"', runtime)
 
+
+    def test_gamepad_menu_accessibility_label_is_thai(self):
+        gamepad = (IOS / "Sources" / "DmGamepad.m").read_text()
+        self.assertIn('_menu.accessibilityLabel = @"เมนู";', gamepad)
+        self.assertNotIn('_menu.accessibilityLabel = @"Menu";', gamepad)
+
 if __name__ == "__main__":
     unittest.main()
