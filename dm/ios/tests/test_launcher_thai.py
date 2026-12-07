@@ -41,5 +41,22 @@ class LauncherThaiTests(unittest.TestCase):
             self.assertIn(f"if let translated = exact{index}[value]", self.row)
 
 
+
+    def test_translation_maps_have_no_duplicate_keys(self):
+        import re
+        for index in range(6):
+            match = re.search(rf"let exact{index}: \\[String: String\\] = \\[(.*?)\\n    \\];", self.row, re.S)
+            self.assertIsNotNone(match, f"exact{index} dictionary is missing")
+            keys = re.findall(r'^\\s*"((?:[^"\\\\]|\\\\.)*)"\\s*:', match.group(1), re.M)
+            duplicates = sorted({key for key in keys if keys.count(key) > 1})
+            self.assertEqual([], duplicates, f"duplicate keys in exact{index}")
+
+    def test_cloud_save_footer_localizes_dynamic_notes(self):
+        launcher = (IOS / "Launcher.swift").read_text()
+        self.assertIn("Text(dmThai(note.isEmpty", launcher)
+        self.assertIn('cloudNote = "Saved. The game uses this folder when you press Play."', launcher)
+        self.assertIn('cloudNote = "That folder could not be remembered — try a different one."', launcher)
+        self.assertIn('cloudNote = "That folder could not be opened — try a different one."', launcher)
+
 if __name__ == "__main__":
     unittest.main()
