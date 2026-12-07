@@ -35,7 +35,7 @@ static const char *k_msl =
 
 int main(void) {
     @autoreleasepool {
-        id<MTLDevice> dev = MTLCreateSystemDefaultDevice(); if (!dev) { printf("no Metal device\\n"); return 1; } NSError *err = nil;
+        id<MTLDevice> dev = MTLCreateSystemDefaultDevice(); if (!dev) { printf("no Metal device\n"); return 1; } NSError *err = nil;
         id<MTLLibrary> lib = [dev newLibraryWithSource:@(k_msl) options:nil error:&err]; if (!lib) { printf("MSL: %s\n", err.localizedDescription.UTF8String); return 1; }
         id<MTLComputePipelineState> ps = [dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"rd"] error:&err];
         id<MTLCommandQueue> q = [dev newCommandQueue];
@@ -43,7 +43,7 @@ int main(void) {
         int fails = 0; const char *ln[5] = {"L0", "L1a", "L1b", "L2", "L3"};
         for (int srgb = 0; srgb < 2; srgb++) for (int kind = 1; kind <= 3; kind++) {
             uint8_t *bc = malloc((size_t)n * 16), *astc = malloc((size_t)n * 16); uint8_t *lay = malloc(n); uint8_t (*ref)[16][4] = malloc((size_t)n * 64);
-            if (!bc || !astc || !lay || !ref) { printf("out of memory\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
+            if (!bc || !astc || !lay || !ref) { printf("out of memory\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
             for (uint32_t i = 0; i < n; i++) { gen(kind, bc + (size_t)i * 16); uint32_t r = nvn_bc2astc_block(kind, bc + (size_t)i * 16, astc + (size_t)i * 16); lay[i] = (uint8_t)(r & 0xff);
                 if (kind == 1) bcdec_bc1(bc + (size_t)i * 16, ref[i], 16); else if (kind == 2) bcdec_bc2(bc + (size_t)i * 16, ref[i], 16); else bcdec_bc3(bc + (size_t)i * 16, ref[i], 16); }
             MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:srgb ? MTLPixelFormatASTC_4x4_sRGB : MTLPixelFormatASTC_4x4_LDR width:W height:H mipmapped:NO];
