@@ -114,6 +114,24 @@ class Scan(Base):
         with self.assertRaisesRegex(pack_dump.Error, 'not a base title ID'): pack_dump.scan(d)
         with self.assertRaisesRegex(pack_dump.Error, 'no base/exefs'): pack_dump.scan(self.dump.parent)
 
+    def test_dlc_directory_requires_exact_title_id_and_unique_numeric_identity(self):
+        root = self.dump / 'dlc'
+        valid = root / '040074a01bf13001'
+        valid.rename(root / 'not-a-title-id')
+        with self.assertRaisesRegex(pack_dump.Error, '16-digit hexadecimal'):
+            pack_dump.scan(self.dump)
+        (root / 'not-a-title-id').rename(valid)
+        # Different spellings must not alias the same numeric title ID.
+        alias = root / '40074A01BF13001'
+        alias.mkdir()
+        with self.assertRaisesRegex(pack_dump.Error, '16-digit hexadecimal'):
+            pack_dump.scan(self.dump)
+        alias.rmdir()
+        alias = root / '040074A01BF13001'
+        alias.mkdir()
+        with self.assertRaisesRegex(pack_dump.Error, 'duplicate DLC title ID'):
+            pack_dump.scan(self.dump)
+
     def test_npdm_bounds_and_header_aci0_text(self):
         p = self.dump / 'test.npdm'
         with self.assertRaises(FileNotFoundError): pack_dump.program_id(p)
