@@ -78,6 +78,14 @@ func dmThai(_ value: String) -> String {
 
         "Add user":"เพิ่มผู้เล่น","Skip":"ข้าม","Save failed":"บันทึกไม่สำเร็จ"
     ]
+    let exact5: [String: String] = [
+        "Show this window at launch":"แสดงหน้าต่างนี้เมื่อเปิดแอป",
+        "Render scale":"สเกลการเรนเดอร์","Rumble cutoff":"เกณฑ์เริ่มแรงสั่น",
+        "Frame-rate counter":"ตัวแสดงอัตราเฟรม","Picture shape":"สัดส่วนภาพ",
+        "Encode thread":"เธรดเข้ารหัส","Hold frames when late":"คงเฟรมเมื่อเรนเดอร์ไม่ทัน",
+        "The system asks once for Bluetooth access.":"ระบบจะขออนุญาตใช้ Bluetooth หนึ่งครั้ง",
+        "Finds other players on the same Wi-Fi. For Ethernet, enter peer addresses. The system asks for local network access when this is turned on. If a player does not appear, add their address.":"ค้นหาผู้เล่นอื่นใน Wi-Fi เดียวกัน หากใช้ Ethernet ให้กรอกที่อยู่ของผู้เล่น ระบบจะขออนุญาตเข้าถึงเครือข่ายภายในเมื่อเปิดใช้งาน หากไม่พบผู้เล่น ให้เพิ่มที่อยู่ด้วยตนเอง",
+    ];
     let exact4: [String: String] = [
         "Which save do you want to play?":"ต้องการใช้ข้อมูลบันทึกชุดใด",
         "No cloud save found":"ไม่พบข้อมูลบันทึกบน iCloud",
@@ -89,7 +97,7 @@ func dmThai(_ value: String) -> String {
     if let translated = exact0[value] { return translated }
     if let translated = exact1[value] { return translated }
     if let translated = exact2[value] { return translated }
-    if let translated = exact3[value] { return translated }\n    if let translated = exact4[value] { return translated }
+    if let translated = exact3[value] { return translated }\n    if let translated = exact4[value] { return translated }\n    if let translated = exact5[value] { return translated }
     if value.hasPrefix("Version ") { return "เวอร์ชัน " + String(value.dropFirst("Version ".count)) }
     return value
 }
@@ -138,7 +146,7 @@ struct SettingRow: View {
                         Slider(value: Binding(get: { s.validRangeValue(m.values[s.env] ?? s.def) ?? value },
                                               set: { m.values[s.env] = String(format: "%.2f", $0) }),
                                in: bounds, step: step)
-                            .accessibilityLabel(s.label)
+                            .accessibilityLabel(dmThai(s.label))
                             .accessibilityValue(label)
                     }
                 case .raw(let text):
