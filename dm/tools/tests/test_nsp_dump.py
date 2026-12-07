@@ -330,9 +330,13 @@ class Pack(Base):
     def test_dlc_images_follow_the_folder(self):
         aoc = self.out() / 'aoc'
         aoc.mkdir(parents=True); (aoc / '7.img').write_bytes(b'gone'); (aoc / '7.img.inputs.json').write_text('{}')
+        (aoc / 'README.txt').write_text('user note')
+        (aoc / 'user-folder').mkdir(); (aoc / 'user-folder/keep.txt').write_text('keep')
         _, _, dlc = pack_dump.scan(self.dump)
         pack_dump.pack_dlc(TID, dlc, aoc, say=lambda s: None)
-        self.assertEqual(sorted(p.name for p in aoc.iterdir()), ['1.img', '1.img.inputs.json'])
+        self.assertEqual(sorted(p.name for p in aoc.iterdir()), ['1.img', '1.img.inputs.json', 'README.txt', 'user-folder'])
+        self.assertEqual((aoc / 'README.txt').read_text(), 'user note')
+        self.assertEqual((aoc / 'user-folder/keep.txt').read_text(), 'keep')
         self.assertIn('dlcfile', romfs_image.read_index(aoc / '1.img'))
 
     def test_cli_and_packer_preserve_edition_program_id_and_aoc_base(self):
