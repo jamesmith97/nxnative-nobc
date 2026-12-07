@@ -27,7 +27,7 @@ ARTIFACTS = {b'.listing'}
 def guest(parent, name):
     if not name.startswith('.dm-case-'): return name
     r = subprocess.run(['xattr', '-p', GUEST_NAME, os.path.join(parent, name)], capture_output=True, text=True)
-    return r.stdout.rstrip('\\n') if r.returncode == 0 else name
+    return r.stdout.rstrip('\n') if r.returncode == 0 else name
 
 
 def _checked_kind(path):
@@ -82,10 +82,10 @@ def file_identity(path):
 
 def source_digest(src, ents):
     h = hashlib.sha256(Path(__file__).read_bytes())
-    h.update(os.fsencode(os.path.realpath(src)) + b'\\0')
+    h.update(os.fsencode(os.path.realpath(src)) + b'\0')
     for name, path, isdir, _, _ in ents:
         h.update(struct.pack('<I?', len(name), isdir)); h.update(name)
-        h.update(json.dumps(file_identity(path)).encode() + b'\\0')
+        h.update(json.dumps(file_identity(path)).encode() + b'\0')
     return h.hexdigest()
 
 
@@ -106,7 +106,7 @@ def layout(ents, end):
 def write(ents, dst, copy):
     part = dst + '.part'
     with open(part, 'wb') as out:
-        out.write(b'\\0' * HEAD.size)
+        out.write(b'\0' * HEAD.size)
         off = HEAD.size
         for e in ents:
             if e[2]: continue
@@ -189,7 +189,7 @@ def read_index(img):
     return out
 
 
-FORMAT_HEADS = {'.zs': ((b'\\x28\\xb5\\x2f\\xfd', b'\\xff\\xff\\xff\\xff'), (b'\\x50\\x2a\\x4d\\x18', b'\\xf0\\xff\\xff\\xff'))}
+FORMAT_HEADS = {'.zs': ((b'\x28\xb5\x2f\xfd', b'\xff\xff\xff\xff'), (b'\x50\x2a\x4d\x18', b'\xf0\xff\xff\xff'))}
 
 
 def format_mismatches(img, progress=None):
@@ -229,17 +229,17 @@ def identity(img, title='', version='', build=''):
             chunk = rest + chunk
             keep = len(chunk) % 8 if left else 0
             rest = chunk[len(chunk) - keep:]; chunk = chunk[:len(chunk) - keep]
-            if not left and len(chunk) % 8: chunk += b'\\0' * (8 - len(chunk) % 8)
+            if not left and len(chunk) % 8: chunk += b'\0' * (8 - len(chunk) % 8)
             words = struct.unpack(f'<{len(chunk) // 8}Q', chunk) if chunk else ()
             for word in words: h = ((h ^ word) * _FNV_PRIME) & _MASK
     return f'{ID_MAGIC} title={_clean(title)} version={_clean(version)} build={_clean(build)} size={size} index={h:016x}'
 
 
 def parse_identity(text):
-    if not isinstance(text, str) or not text or '\\r' in text or '\\0' in text:
+    if not isinstance(text, str) or not text or '\r' in text or '\0' in text:
         raise ValueError('invalid identity line')
-    line = text[:-1] if text.endswith('\\n') else text
-    if not line or '\\n' in line or line != line.strip() or '\\t' in line:
+    line = text[:-1] if text.endswith('\n') else text
+    if not line or '\n' in line or line != line.strip() or '\t' in line:
         raise ValueError('invalid identity line')
     parts = line.split(' ')
     if len(parts) != 6 or parts[0] != ID_MAGIC or any(not p for p in parts):
