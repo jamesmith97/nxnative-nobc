@@ -213,6 +213,7 @@ class Scan(Base):
                 pack_dump.scan(self.dump)
             link.unlink()
 
+            (nested / 'dlcfile').unlink()
             nested.rmdir()
             nested.symlink_to(self.dump / 'missing-romfs', target_is_directory=True)
             with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS must be a real directory'):
