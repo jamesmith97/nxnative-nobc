@@ -104,7 +104,12 @@ def scan(dump):
     if app & 0x800: raise Error(f'{dump}: base program ID {app:016X} is not a base title ID')
     owner, aoc_base = identities(dump, app, vers)
     dlc = {}
-    for d in sorted(p for p in (dump / 'dlc').iterdir() if p.is_dir()) if (dump / 'dlc').is_dir() else []:
+    dlc_root = dump / 'dlc'
+    if dlc_root.is_symlink():
+        raise Error(f'{dlc_root}: DLC root must not be a symlink')
+    for d in sorted(p for p in dlc_root.iterdir() if p.is_dir()) if dlc_root.is_dir() else []:
+        if d.is_symlink():
+            raise Error(f'{d}: DLC directory must not be a symlink')
         if not re.fullmatch(r'[0-9a-fA-F]{16}', d.name):
             raise Error(f'{d}: DLC directory must be a 16-digit hexadecimal title ID')
         tid = int(d.name, 16)
@@ -112,7 +117,18 @@ def scan(dump):
             raise Error(f'{d}: duplicate DLC title ID {tid:016X}')
         if not 0 < tid - aoc_base <= 2000:
             raise Error(f'{d}: {tid:016X} is not a DLC of {owner:016X} (its add-on content IDs start at {aoc_base:016X})')
-        roms = sorted(d.glob('*/romfs')) or ([d / 'romfs'] if (d / 'romfs').is_dir() else [])
+        nested = []
+        for child in sorted(d.iterdir()):
+            if child.is_symlink():
+                raise Error(f'{child}: DLC source entries must not be symlinks')
+            if child.is_dir() and (child / 'romfs').exists():
+                if (child / 'romfs').is_symlink() or not (child / 'romfs').is_dir():
+                    raise Error(f'{child / "romfs"}: DLC RomFS must be a real directory')
+                nested.append(child / 'romfs')
+        direct = d / 'romfs'
+        if direct.is_symlink():
+            raise Error(f'{direct}: DLC RomFS must be a real directory')
+        roms = nested or ([direct] if direct.is_dir() else [])
         if len(roms) != 1: raise Error(f'{d}: expected one <n>/romfs folder, found {len(roms)}')
         dlc[tid] = roms[0]
     return app, vers, dlc
