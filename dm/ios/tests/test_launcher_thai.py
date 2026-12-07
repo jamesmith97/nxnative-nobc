@@ -200,7 +200,7 @@ class LauncherThaiTests(unittest.TestCase):
         launcher = (IOS / "Launcher.swift").read_text()
         row = (IOS / "LauncherRow.swift").read_text()
         self.assertIn('Text(dmThai((info("CFBundleDisplayName") as? String) ?? "Game"))', launcher)
-        self.assertIn('Text(dmThai("Version \\( (info', launcher) if False else self.assertIn('value.hasPrefix("Version ")', row)
+        self.assertIn('value.hasPrefix("Version ")', row)
         self.assertIn('Text(dmThai("Memory available"))', launcher)
         self.assertIn('Text(dmThai("Play"))', launcher)
         self.assertIn('"Memory available":"หน่วยความจำที่เหลือ"', row)
