@@ -53,6 +53,7 @@ These findings are source-level evidence. No IPA has yet been built or inspected
 ### Title-ID guardrail
 
 - The repository path `dm/games/01002B00111A2000/` is explicitly identified by its own `game.tsv` and README as **Hyrule Warriors: Age of Calamity**, not a ONE PIECE title. It is an existing sample profile only and must not be reused as the OPPW4 Japan title ID.
+- The current `dm/games/README.md` profile index lists Hyrule Warriors profiles but no entry named ONE PIECE Pirate Warriors 4. This is only a repository-index finding; it does not identify the user's dump or prove which Japanese title ID it uses.
 - No OPPW4 Japan title ID, region, base/update version or DLC relationship is asserted until the user's supplied control metadata and source files are inspected.
 
 ## Work plan
