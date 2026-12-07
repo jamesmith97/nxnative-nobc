@@ -129,3 +129,13 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - GitHub's workflow-run and combined-status queries currently return no runs/statuses for the inspected push and pull-request events. The implementation and tests are committed, but the test result is **pending CI**, not passed.
 - PR #1 remains open and Draft. No source package or reference IPA was available for the ONE PIECE Japan survey; no title ID, package relationship, build, signing, installation or merge is asserted.
 
+### Intake session expiry and regression follow-up (2026-12-08)
+
+- Fixed upload-session expiry semantics in `services/intake/server.py`: cleanup now uses `updated_at` (last successfully saved/acknowledged state) with a backward-compatible fallback to `created_at`. Long-running uploads that continue to acknowledge chunks are no longer expired solely because the session was created more than the TTL ago.
+- `save_state()` initializes `updated_at` on session creation and refreshes it on subsequent persisted state transitions. Failed/unacknowledged chunks do not refresh the session because they do not advance state.
+- Added `test_cleanup_ttl_uses_last_successful_state_update` to `dm/tools/tests/test_intake_server.py`; documented the TTL as inactivity-based in `docs/intake-api.md`.
+- Corrected the DLC cache regression fixture to create the extraction temporary directory before the mocked extractor writes its output image.
+- Commits: `c4a8344` (fixture directory), `d763773` (idle-based TTL), `e334c75` (TTL regression), `466a68b` (API docs).
+- GitHub Actions dispatch is not exposed through the connected GitHub actions available in this session. The latest head's push/pull_request run queries previously returned zero runs; no test is reported as passing until GitHub Actions reports a completed successful run.
+- PR #1 remains Open / Draft. No ONE PIECE source or reference IPA bytes are available for survey; no title ID or package relationships are asserted. No IPA build, signing, installation or merge was started.
+
