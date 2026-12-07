@@ -220,5 +220,29 @@ class LauncherThaiTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, row)
 
+
+    def test_ios_runtime_alerts_notifications_and_save_errors_are_thai(self):
+        runtime = (IOS / "front_ios.m").read_text()
+        required = (
+            "ไฟล์เกมใช้งานไม่ได้\\\\n%s",
+            "ไม่พบไฟล์เกม",
+            "อุปกรณ์นี้ไม่รองรับ",
+            "เลือกผู้เล่น",
+            "แต่ละผู้ใช้จะมีข้อมูลความคืบหน้าแยกจากกัน",
+            "เพิ่มผู้ใช้",
+            "บันทึกภาพหน้าจอไว้ในแอปไฟล์แล้ว",
+            "บันทึกภาพหน้าจอไปยังแอปรูปภาพแล้ว",
+            "พื้นที่จัดเก็บเต็ม",
+            "บันทึกไม่สำเร็จ (errno %d)",
+            "โปรดเปิดแอปอีกครั้งเพื่อเล่นต่อ",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, runtime)
+        self.assertNotIn('@"Choose a user"', runtime)
+        self.assertNotIn('@"Add user"', runtime)
+        self.assertNotIn('@"Screenshot not saved"', runtime)
+        self.assertNotIn('@"Save failed"', runtime)
+
 if __name__ == "__main__":
     unittest.main()
