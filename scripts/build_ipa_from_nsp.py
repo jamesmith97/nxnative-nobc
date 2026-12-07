@@ -1789,14 +1789,18 @@ def stage_external_dlc(work, source):
     def snapshot(paths):
         return [(p.name, romfs_image.file_identity(p)) for p in paths]
 
+    def source_images():
+        candidates = [p for p in source.iterdir() if p.suffix.lower() == '.img' and not p.name.startswith('._')]
+        for image in candidates:
+            if image.is_symlink():
+                raise BuildError(f'--aoc-dir image must not be a symlink: {image}')
+        return sorted(p for p in candidates if p.is_file())
+
     PROG.stage('stage external DLC', step='checking inputs')
     try:
         if source.is_symlink() or not source.is_dir():
             raise BuildError(f'--aoc-dir must be a real directory: {source}')
-        images = files_with_suffix(source, '.img')
-        for image in images:
-            if image.is_symlink():
-                raise BuildError(f'--aoc-dir image must not be a symlink: {image}')
+        images = source_images()
         inputs = snapshot(images)
         if out.is_dir() and reused(dst / 'inputs.key', fingerprint(source, inputs, snapshot(sorted(out.iterdir())))) is not None:
             PROG.end(f'{len(images)} DLC, reused (inputs unchanged)')
@@ -1816,7 +1820,7 @@ def stage_external_dlc(work, source):
                 shutil.copyfile(image, target)
                 try: rfs.Image(target)
                 except ValueError as e: raise BuildError(f'invalid RomFS image (--aoc-dir): {image}') from e
-            if inputs != snapshot(files_with_suffix(source, '.img')):
+            if inputs != snapshot(source_images()):
                 raise BuildError(f'DLC images changed while copying; rebuild when --aoc-dir is stable: {source}')
             (tmp / 'inputs.key').write_text(fingerprint(source, inputs, snapshot(sorted(staged.iterdir()))) + '\n')
             swap_in(tmp, dst)
