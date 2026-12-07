@@ -165,6 +165,27 @@ class Scan(Base):
         finally:
             shutil.rmtree(external, ignore_errors=True)
 
+    def test_dlc_romfs_rejects_nested_file_and_directory_symlinks(self):
+        root = self.dump / 'dlc/040074a01bf13001/0/romfs'
+        outside = self.dump.parent / 'outside-dlc'
+        outside.mkdir()
+        (outside / 'secret.bin').write_bytes(b'external')
+        (outside / 'nested').mkdir()
+        try:
+            file_link = root / 'external-file'
+            file_link.symlink_to(outside / 'secret.bin')
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+            file_link.unlink()
+
+            dir_link = root / 'external-dir'
+            dir_link.symlink_to(outside / 'nested', target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+            dir_link.unlink()
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
+
     def test_base_and_update_source_paths_reject_symlinks(self):
         outside = self.dump.parent / 'outside-version'
         version(outside)
