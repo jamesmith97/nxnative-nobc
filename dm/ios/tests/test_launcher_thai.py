@@ -265,7 +265,7 @@ class LauncherThaiTests(unittest.TestCase):
             "ไฟล์ภาพเกมบนอุปกรณ์นี้เป็นของเกมคนละเวอร์ชัน",
             "ไม่สามารถอ่านข้อมูลระบุตัวตนไฟล์เกมของแอปนี้ (romfs.id) ได้",
             "คาดว่าต้องใช้: %s",
-            "พบไฟล์: %" PRIu64 " ไบต์, index %016" PRIx64,
+            '" พบไฟล์: %" PRIu64 " ไบต์, index %016" PRIx64 ".",
             "scripts/push_romfs.sh <device UDID> %s <RomFS.img>",
             "build_ipa_from_nsp.py จะแสดงคำสั่งทั้งหมด",
         )
