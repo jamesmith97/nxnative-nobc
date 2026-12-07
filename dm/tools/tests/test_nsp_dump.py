@@ -202,6 +202,25 @@ class Scan(Base):
             link.unlink(missing_ok=True)
             shutil.rmtree(outside, ignore_errors=True)
 
+    def test_dlc_source_rejects_file_and_dangling_symlinks(self):
+        root = self.dump / 'dlc'
+        valid = root / '040074a01bf13001'
+        link = root / 'linked-file'
+        nested = valid / '0' / 'romfs'
+        try:
+            link.symlink_to(self.dump / 'missing-file')
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC source entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+            link.unlink()
+
+            nested.rmdir()
+            nested.symlink_to(self.dump / 'missing-romfs', target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS must be a real directory'):
+                pack_dump.scan(self.dump)
+        finally:
+            link.unlink(missing_ok=True)
+            nested.unlink(missing_ok=True)
+
     def test_npdm_bounds_and_header_aci0_text(self):
         p = self.dump / 'test.npdm'
         with self.assertRaises(FileNotFoundError): pack_dump.program_id(p)
