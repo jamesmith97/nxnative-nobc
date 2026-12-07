@@ -8,6 +8,8 @@ import SwiftUI
 import Foundation
 
 func dmThai(_ value: String) -> String {
+    let noteParts = value.components(separatedBy: " · ")
+    if noteParts.count > 1 { return noteParts.map { dmThai($0) }.joined(separator: " · ") }
     let exact0: [String: String] = [
 "Game":"เกม","Controls":"การควบคุม","Performance":"ประสิทธิภาพ",
         "Frame rate":"อัตราเฟรม","Frame generation":"สร้างเฟรมแทรก","Dynamic resolution":"ความละเอียดแบบไดนามิก",
