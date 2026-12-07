@@ -90,21 +90,21 @@ private struct LauncherView: View {
             }
         }
         .confirmationDialog(SaveSyncReport.chooseTitle, isPresented: isAsking(.choose), titleVisibility: .visible, presenting: report) { r in
-            Button(r.localLabel(here: "iPhone")) { go(r.localChoice) }
-            Button(r.cloudLabel) { go(r.cloudChoice) }
+            Button(dmThai(r.localLabel(here: "iPhone"))) { go(r.localChoice) }
+            Button(dmThai(r.cloudLabel)) { go(r.cloudChoice) }
             Button("ยกเลิก", role: .cancel) {}
-        } message: { r in Text(r.chooseMessage(here: "iPhone")) }
+        } message: { r in Text(dmThai(r.chooseMessage(here: "iPhone"))) }
         .confirmationDialog(SaveSyncReport.unreadableTitle, isPresented: isAsking(.unreadable), titleVisibility: .visible, presenting: report) { r in
             Button("ใช้ข้อมูลบันทึกใน iPhone เครื่องนี้") { go("offline") }   // the mount does not wait for the cloud again
             Button("ลองอีกครั้ง") { DispatchQueue.main.async { start() } }
             Button("ยกเลิก", role: .cancel) {}
-        } message: { r in Text(r.unreadableMessage(here: "iPhone")) }
+        } message: { r in Text(dmThai(r.unreadableMessage(here: "iPhone"))) }
         .confirmationDialog(SaveSyncReport.missingTitle, isPresented: isAsking(.missing), titleVisibility: .visible, presenting: report) { r in
             Button("ลองอีกครั้ง") { DispatchQueue.main.async { start() } }
             Button("เล่นโดยไม่ส่งข้อมูล") { go("offline") }   // this iPhone's save, not sent: the next start compares again
-            Button(r.sendLabel(here: "iPhone"), role: .destructive) { go(r.localChoice) }   // local:none
+            Button(dmThai(r.sendLabel(here: "iPhone")), role: .destructive) { go(r.localChoice) }   // local:none
             Button("ยกเลิก", role: .cancel) {}
-        } message: { r in Text(r.missingMessage(here: "iPhone")) }
+        } message: { r in Text(dmThai(r.missingMessage(here: "iPhone"))) }
         .task {
             while !Task.isCancelled {
                 memory = os_proc_available_memory()
