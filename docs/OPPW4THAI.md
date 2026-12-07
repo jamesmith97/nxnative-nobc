@@ -96,3 +96,13 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - No supplied ONE PIECE Japan package bytes or verified reference IPA bytes are available in this branch context. Therefore no title ID, base/update/DLC relationship, archive structure or size baseline is asserted.
 - Intake remains a private prototype: a short-lived token broker, per-user quotas and operational controls are still required before public exposure.
 - No IPA build, signing, device installation or merge was started. PR #1 remains Draft.
+
+
+## Batch implementation log (2026-12-08, follow-up)
+
+- Hardened CORS preflight handling: only GET/POST/PUT/OPTIONS are advertised, and unapproved requested methods or headers are rejected with HTTP 403.
+- Added regression tests for invalid CORS methods and headers; the intake API test module now contains 14 test methods.
+- Hardened source-manifest filenames against control characters, non-NFC Unicode forms, and trailing spaces/dots; added corresponding tests. The source-manifest test module now contains 11 test methods.
+- Audited direct SwiftUI string literals in Launcher, LauncherRow, PrewarmUpload, and GameMenu: the source scan found no English-only literal matches in those four files.
+- Latest changes are committed to the intake branch. GitHub reports no workflow runs and no combined status for the tested commit SHAs, so all new tests remain unverified until CI executes.
+- No ONE PIECE source or reference IPA bytes have been provided to this branch; title ID, region, package relationships and IPA size remain unverified. No build, signing, installation or merge has been performed.
