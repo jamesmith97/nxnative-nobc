@@ -128,7 +128,7 @@ class SourceManifestTests(unittest.TestCase):
         self.assertNotIn(".rar", web)
 
     def test_intake_workflow_runs_launcher_regression_for_push_and_pull_request(self):
-        workflow = (ROOT / ".github/workflows/intake-tests.yml").read_text(encoding="utf-8")
+        workflow = (Path(__file__).resolve().parents[3] / ".github/workflows/intake-tests.yml").read_text(encoding="utf-8")
         for path in ("dm/ios/Sources/Launcher.swift", "dm/ios/tests/test_launcher_thai.py"):
             with self.subTest(path=path):
                 self.assertEqual(workflow.count(f"      - '{path}'"), 2)
