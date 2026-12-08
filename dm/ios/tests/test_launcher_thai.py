@@ -208,7 +208,7 @@ class LauncherThaiTests(unittest.TestCase):
             'if fm.fileExists(atPath: backup.path)',
             'try fm.moveItem(at: backup, to: target)',
             'โฟลเดอร์ DLC ต้องมีเฉพาะไฟล์ .img โดยตรง',
-            '(1...2000).contains(index)',
+            '(0...2000).contains(index)',
             'seenIndices.insert(index).inserted',
             'values.isRegularFile == true',
             'values.isSymbolicLink != true',
