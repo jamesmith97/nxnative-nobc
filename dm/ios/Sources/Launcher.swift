@@ -51,11 +51,6 @@ private struct LauncherView: View {
     @State private var report: SaveSyncReport?
     @State private var asking: SaveSyncReport.Step?
     @State private var pickingCloudFolder = false
-    @State private var pickingGameData = false
-    @State private var pickingAocFolder = false
-    @State private var importingAoc = false
-    @State private var importingGameData = false
-    @State private var gameDataNote = "เลือกไฟล์ RomFS.img ของเกมเพื่อให้แอปใช้รันเกมจากไฟล์ภายนอก IPA"
     @State private var cloudFolder = ""
     @State private var cloudNote = ""
 
@@ -94,28 +89,6 @@ private struct LauncherView: View {
                 cloudNote = "That folder could not be opened — try a different one."
             }
         }
-        .fileImporter(isPresented: $pickingGameData, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else { return }
-                importGameData(from: url)
-            case .failure(let error):
-                let ns = error as NSError
-                if error is CancellationError || (ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError) { return }
-                gameDataNote = "เลือกไฟล์เกมไม่สำเร็จ: \(error.localizedDescription)"
-            }
-        }
-        .fileImporter(isPresented: $pickingAocFolder, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else { return }
-                importAocFolder(from: url)
-            case .failure(let error):
-                let ns = error as NSError
-                if error is CancellationError || (ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError) { return }
-                gameDataNote = "เลือกโฟลเดอร์ DLC ไม่สำเร็จ: \(error.localizedDescription)"
-            }
-        }
         .confirmationDialog(dmThai(SaveSyncReport.chooseTitle), isPresented: isAsking(.choose), titleVisibility: .visible, presenting: report) { r in
             Button(dmThai(r.localLabel(here: "iPhone"))) { go(r.localChoice) }
             Button(dmThai(r.cloudLabel)) { go(r.cloudChoice) }
@@ -146,171 +119,6 @@ private struct LauncherView: View {
         }
         .onChange(of: m.values["DM_NETWORK"] ?? "") { _, _ in LanPlay.follow(m) }
         .onChange(of: m.values["DM_ROTATION"]) { _, v in if let v { dm_rotation_set(v) } }
-    }
-
-    /// Import game data separately from the app bundle. A .part file is never used by main.m.
-    private func importGameData(from source: URL) {
-        guard source.pathExtension.lowercased() == "img" else {
-            gameDataNote = "ไฟล์ไม่ถูกต้อง: กรุณาเลือกไฟล์ .img ของ RomFS"
-            return
-        }
-        importingGameData = true
-        gameDataNote = "กำลังคัดลอกไฟล์เกมไปยังพื้นที่จัดเก็บของแอป…"
-        DispatchQueue.global(qos: .userInitiated).async {
-            let fm = FileManager.default
-            let doc = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let target = doc.appendingPathComponent("romfs.img")
-            let partial = doc.appendingPathComponent("romfs.img.part")
-            let backup = doc.appendingPathComponent("romfs.img.previous")
-            var failure: String?
-            var coordinatedRead = false
-            // Recover the last known-good image if the app was terminated after moving it aside.
-            if !fm.fileExists(atPath: target.path), fm.fileExists(atPath: backup.path) {
-                do { try fm.moveItem(at: backup, to: target) }
-                catch { failure = "กู้คืนไฟล์เกมเดิมไม่สำเร็จ: \(error.localizedDescription)" }
-            }
-            let scoped = source.startAccessingSecurityScopedResource()
-            defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-            var coordinationError: NSError?
-            if failure == nil {
-                NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
-                    coordinatedRead = true
-                    do {
-                        try? fm.removeItem(at: partial)
-                        let sourceAttributes = try fm.attributesOfItem(atPath: coordinated.path)
-                        let sourceSize = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
-                        guard sourceSize > 0 else {
-                            throw NSError(domain: "NxNative.GameDataImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "ไฟล์เกมว่างเปล่า"])
-                        }
-                        try fm.copyItem(at: coordinated, to: partial)
-                        let attributes = try fm.attributesOfItem(atPath: partial.path)
-                        let copiedSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-                        guard copiedSize == sourceSize else {
-                            throw NSError(domain: "NxNative.GameDataImport", code: 2, userInfo: [NSLocalizedDescriptionKey: "ขนาดไฟล์หลังคัดลอกไม่ตรงกับต้นฉบับ"])
-                        }
-                        try? fm.removeItem(at: backup)
-                    if fm.fileExists(atPath: target.path) { try fm.moveItem(at: target, to: backup) }
-                    do {
-                        try fm.moveItem(at: partial, to: target)
-                        try? fm.removeItem(at: backup)
-                    } catch {
-                        if fm.fileExists(atPath: backup.path) { try? fm.moveItem(at: backup, to: target) }
-                        throw error
-                    }
-                    } catch {
-                        failure = error.localizedDescription
-                        try? fm.removeItem(at: partial)
-                    }
-                }
-            }
-            if let coordinationError, failure == nil { failure = coordinationError.localizedDescription }
-            if !coordinatedRead, failure == nil {
-                failure = "ระบบไม่สามารถเปิดอ่านไฟล์ที่เลือกได้"
-            }
-            DispatchQueue.main.async {
-                importingGameData = false
-                if let failure {
-                    gameDataNote = "นำเข้าไม่สำเร็จ: \(failure)"
-                } else {
-                    let finalAttributes = try? fm.attributesOfItem(atPath: target.path)
-                    let size = (finalAttributes?[.size] as? NSNumber)?.int64Value ?? 0
-                    gameDataNote = "นำเข้าไฟล์แล้ว (\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))). ระบบจะตรวจ RomFS และ romfs.id อีกครั้งเมื่อเริ่มเกม"
-                }
-            }
-        }
-    }
-
-    /// Import prepared DLC images (aoc/<numeric index>.img) separately from the app.
-    private func importAocFolder(from source: URL) {
-        importingAoc = true
-        gameDataNote = "กำลังนำเข้าโฟลเดอร์ DLC…"
-        DispatchQueue.global(qos: .userInitiated).async {
-            let fm = FileManager.default
-            let doc = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let target = doc.appendingPathComponent("aoc", isDirectory: true)
-            let partial = doc.appendingPathComponent("aoc.importing", isDirectory: true)
-            let backup = doc.appendingPathComponent("aoc.previous", isDirectory: true)
-            var failure: String?
-            var coordinatedRead = false
-            let scoped = source.startAccessingSecurityScopedResource()
-            defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-            // Recover an interrupted replacement before staging another import.
-            // If the new target exists, promotion completed; otherwise restore the last known-good folder.
-            if fm.fileExists(atPath: backup.path) {
-                if !fm.fileExists(atPath: target.path) {
-                    do { try fm.moveItem(at: backup, to: target) }
-                    catch { failure = "กู้คืนโฟลเดอร์ DLC เดิมไม่สำเร็จ: \(error.localizedDescription)" }
-                } else {
-                    try? fm.removeItem(at: backup)
-                }
-            }
-            var coordinationError: NSError?
-            if failure == nil {
-                NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
-                coordinatedRead = true
-                do {
-                    var isDirectory: ObjCBool = false
-                    guard fm.fileExists(atPath: coordinated.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-                        throw NSError(domain: "NxNative.DLCImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "รายการที่เลือกไม่ใช่โฟลเดอร์"])
-                    }
-                    let entries = try fm.contentsOfDirectory(at: coordinated, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles])
-                    let images = entries.filter { $0.pathExtension.lowercased() == "img" }
-                    guard !images.isEmpty else {
-                        throw NSError(domain: "NxNative.DLCImport", code: 2, userInfo: [NSLocalizedDescriptionKey: "ไม่พบไฟล์ DLC .img ในโฟลเดอร์"])
-                    }
-                    guard entries.count == images.count else {
-                        throw NSError(domain: "NxNative.DLCImport", code: 3, userInfo: [NSLocalizedDescriptionKey: "โฟลเดอร์ DLC ต้องมีเฉพาะไฟล์ .img โดยตรง ไม่มีโฟลเดอร์ย่อยหรือไฟล์ชนิดอื่น"])
-                    }
-                    var seenIndices = Set<Int>()
-                    for image in images {
-                        let name = image.deletingPathExtension().lastPathComponent
-                        let values = try image.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey])
-                        guard let index = Int(name), (0...2000).contains(index),
-                              seenIndices.insert(index).inserted,
-                              values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0 else {
-                            throw NSError(domain: "NxNative.DLCImport", code: 4, userInfo: [NSLocalizedDescriptionKey: "ไฟล์ DLC ต้องเป็นไฟล์ .img ชื่อเลขลำดับ 0–2000 ไม่ซ้ำ และมีข้อมูล"])
-                        }
-                    }
-                    try? fm.removeItem(at: partial)
-                    try fm.copyItem(at: coordinated, to: partial)
-                    let copied = try fm.contentsOfDirectory(at: partial, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles]).filter { $0.pathExtension.lowercased() == "img" }
-                    guard copied.count == images.count else {
-                        throw NSError(domain: "NxNative.DLCImport", code: 4, userInfo: [NSLocalizedDescriptionKey: "จำนวนไฟล์ DLC หลังคัดลอกไม่ตรงกับต้นฉบับ"])
-                    }
-                    for image in images {
-                        let destination = partial.appendingPathComponent(image.lastPathComponent)
-                        let before = try image.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                        let after = try destination.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                        guard before > 0, before == after else {
-                            throw NSError(domain: "NxNative.DLCImport", code: 5, userInfo: [NSLocalizedDescriptionKey: "ขนาดไฟล์ DLC หลังคัดลอกไม่ตรงกับต้นฉบับ"])
-                        }
-                    }
-                    try? fm.removeItem(at: backup)
-                    if fm.fileExists(atPath: target.path) { try fm.moveItem(at: target, to: backup) }
-                    do {
-                        try fm.moveItem(at: partial, to: target)
-                        try? fm.removeItem(at: backup)
-                    } catch {
-                        if fm.fileExists(atPath: backup.path) { try? fm.moveItem(at: backup, to: target) }
-                        throw error
-                    }
-                } catch {
-                    failure = error.localizedDescription
-                    try? fm.removeItem(at: partial)
-                }
-                }
-            }
-            if let coordinationError, failure == nil { failure = coordinationError.localizedDescription }
-            if !coordinatedRead, failure == nil { failure = "ระบบไม่สามารถเปิดอ่านโฟลเดอร์ DLC ที่เลือกได้" }
-            DispatchQueue.main.async {
-                importingAoc = false
-                if let failure {
-                    gameDataNote = "นำเข้า DLC ไม่สำเร็จ: \(failure)"
-                } else {
-                    gameDataNote = "นำเข้าโฟลเดอร์ DLC แล้ว ระบบจะโหลดจาก Documents/aoc เมื่อเริ่มเกม"
-                }
-            }
-        }
     }
 
     private func refreshCloudSaves() {
@@ -355,34 +163,23 @@ private struct LauncherView: View {
             } footer: {
                 Text(dmThai("Brings back all settings this game was tested with."))
             }
-            // The background save check reads the selected folder until it returns.
             Section {
-                Button {
-                    pickingGameData = true
-                } label: {
-                    HStack {
-                        Label("นำเข้าไฟล์เกม (RomFS.img)", systemImage: "folder.badge.plus")
-                        Spacer()
-                        if importingGameData { ProgressView() }
-                    }
+                HStack {
+                    Label("แพ็กเกจเกม", systemImage: "shippingbox")
+                    Spacer()
+                    Text("Base · Update · DLC")
+                        .foregroundStyle(.secondary)
+                        .font(.footnote.weight(.medium))
                 }
-                .disabled(importingGameData)
-                Text(dmThai(gameDataNote))
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button {
-                    pickingAocFolder = true
-                } label: {
-                    HStack {
-                        Label("นำเข้าโฟลเดอร์ DLC (aoc)", systemImage: "folder.badge.plus")
-                        Spacer()
-                        if importingAoc { ProgressView() }
-                    }
-                }
-                .disabled(importingAoc || importingGameData)
+                Text("ระบบเตรียมเกมจาก Base, Update และ DLC ในขั้นตอนสร้าง IPA ก่อนเปิดเกม")
+                    .font(.footnote)
+                Text("ไม่ต้องเลือกไฟล์ romfs.img หรือโฟลเดอร์ DLC ใน Launcher")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             } header: {
-                Text("ไฟล์เกม")
+                Text("ข้อมูลเกม")
             } footer: {
-                Text("IPA เป็นตัวรันเกมเท่านั้น: RomFS.img และโฟลเดอร์ DLC (aoc ที่มีไฟล์เลขลำดับ .img) เก็บแยกใน Documents; Base.nsp / Update.nsp ต้องผ่านขั้นตอนเตรียมข้อมูลก่อน")
+                Text("ไฟล์ต้นทาง Base, Update และ DLC จัดการในขั้นตอนเตรียม Build ส่วน Launcher ใช้เริ่มเกมจาก Runtime ที่สร้างเสร็จแล้ว")
             }
             CloudSavesSection(
                 checking: checking,
