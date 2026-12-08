@@ -81,3 +81,30 @@ The cleanup helper distinguishes an omitted timestamp from an explicit timestamp
 ### Upload file-index validation
 
 The intake endpoint validates a requested file index against the manifest before it begins reading a chunk body. An out-of-range index is rejected with HTTP 400 without creating a temporary chunk or part file.
+
+
+## Browser upload client
+
+The browser page includes a sequential chunk uploader in `web/intake-upload.js`.
+It sends the selected local File objects directly to the configured Intake HTTPS
+origin using `Blob.slice()`; it does not read multi-gigabyte files into memory.
+The browser sends schema-2 metadata with a null SHA-256 and the server hashes
+the completed files from disk during finalization.
+
+For the current private, single-operator prototype, the operator enters the
+Intake URL and bearer token into the page at runtime. The token is held only in
+the page's JavaScript memory: it is not saved to local storage, cookies, a
+manifest, or the repository. Never paste the token into chat or share the page
+with untrusted users. This is a manual private credential handoff, not an
+account/session broker; do not present it as a public multi-user upload service.
+
+The client requires CORS to allow the exact origin serving `web/index.html`.
+It uploads files sequentially and reports the server-acknowledged offset. A
+failed upload reports its session ID; the current UI does not yet offer a
+session-resume picker, so retain the selected files and session ID for support.
+The server's TTL cleanup eventually removes abandoned sessions.
+
+Deployment remains a separate prerequisite: provision a private HTTPS service,
+persistent volume, high-entropy server-side token, and exact origin allowlist.
+No live endpoint or credentials are committed by this change. Do not attempt
+an upload until the service health endpoint is reachable from the browser.
