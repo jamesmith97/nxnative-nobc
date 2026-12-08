@@ -108,6 +108,18 @@ class SourceManifestTests(unittest.TestCase):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": True, "files": [row()]})
 
+    def test_browser_intake_exposes_only_base_update_and_dlc_package_slots(self):
+        web = (MODULE_PATH.parents[1] / "web" / "index.html").read_text()
+        for role in ("base", "update", "dlc"):
+            self.assertIn(f'id="{role}"', web)
+            self.assertIn(f'id="choose-{role}"', web)
+        self.assertIn("schema:2", web)
+        self.assertIn('components:{base:"exactly_one",update:"zero_or_more",dlc:"zero_or_more"}', web)
+        self.assertNotIn(".nup", web)
+        self.assertNotIn(".zip", web)
+        self.assertNotIn(".7z", web)
+        self.assertNotIn(".rar", web)
+
     def test_rejects_boolean_size(self):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 2, "files": [row(size_bytes=True)]})
