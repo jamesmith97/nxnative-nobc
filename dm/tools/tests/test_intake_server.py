@@ -47,8 +47,9 @@ class IntakeApiTests(unittest.TestCase):
         payload = b"nxnative-streaming-upload-test"
         digest = hashlib.sha256(payload).hexdigest()
         manifest = {
-            "schema": 1,
+            "schema": 2,
             "files": [{
+                "role": "base",
                 "name": "one-piece.nsp",
                 "size_bytes": len(payload),
                 "sha256": None,
@@ -75,8 +76,9 @@ class IntakeApiTests(unittest.TestCase):
     def test_recovers_unacknowledged_bytes_after_crash(self):
         payload = b"recovery-test-payload"
         manifest = {
-            "schema": 1,
+            "schema": 2,
             "files": [{
+                "role": "base",
                 "name": "one-piece.nsp",
                 "size_bytes": len(payload),
                 "sha256": None,
@@ -101,8 +103,9 @@ class IntakeApiTests(unittest.TestCase):
         self.assertEqual(result["files"][0]["sha256"], hashlib.sha256(payload).hexdigest())
 
     def test_rejects_new_session_when_active_limit_is_reached(self):
-        manifest = {"schema": 1, "files": [{
-            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+        manifest = {"schema": 2, "files": [{
+            "role": "base",
+                "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
             "hash_status": "pending_server_verification",
         }]}
         previous = vars(SERVER)["MAX_ACTIVE_UPLOADS"]
@@ -134,8 +137,9 @@ class IntakeApiTests(unittest.TestCase):
             "manifest": {"files": []},
             "files": [],
         })
-        manifest = {"schema": 1, "files": [{
-            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+        manifest = {"schema": 2, "files": [{
+            "role": "base",
+                "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
             "hash_status": "pending_server_verification",
         }]}
         previous = vars(SERVER)["MAX_ACTIVE_UPLOADS"]
@@ -154,8 +158,9 @@ class IntakeApiTests(unittest.TestCase):
                 shutil.rmtree(stale)
 
     def test_rejects_session_without_storage_reserve(self):
-        manifest = {"schema": 1, "files": [{
-            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+        manifest = {"schema": 2, "files": [{
+            "role": "base",
+                "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
             "hash_status": "pending_server_verification",
         }]}
         previous = vars(SERVER)["MIN_FREE_BYTES"]
@@ -230,8 +235,9 @@ class IntakeApiTests(unittest.TestCase):
     def test_rejects_hash_mismatch_at_finalize(self):
         payload = b"tampered-game-data"
         manifest = {
-            "schema": 1,
+            "schema": 2,
             "files": [{
+                "role": "base",
                 "name": "one-piece.nsp",
                 "size_bytes": len(payload),
                 "sha256": "0" * 64,
@@ -253,8 +259,9 @@ class IntakeApiTests(unittest.TestCase):
 
     def test_rejects_finalize_before_all_files_arrive(self):
         manifest = {
-            "schema": 1,
+            "schema": 2,
             "files": [{
+                "role": "base",
                 "name": "one-piece.nsp",
                 "size_bytes": 64,
                 "sha256": None,
@@ -280,8 +287,9 @@ class IntakeApiTests(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 401)
 
     def test_rejects_file_index_outside_manifest_before_reading_chunk(self):
-        manifest = {"schema": 1, "files": [{
-            "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
+        manifest = {"schema": 2, "files": [{
+            "role": "base",
+                "name": "one-piece.nsp", "size_bytes": 1, "sha256": None,
             "hash_status": "pending_server_verification",
         }]}
         _, created = self.request(
@@ -303,8 +311,9 @@ class IntakeApiTests(unittest.TestCase):
     def test_rejects_out_of_order_chunk_without_acknowledging_bytes(self):
         payload = b"range-check"
         manifest = {
-            "schema": 1,
+            "schema": 2,
             "files": [{
+                "role": "base",
                 "name": "one-piece.nsp",
                 "size_bytes": len(payload),
                 "sha256": None,
@@ -331,8 +340,9 @@ class IntakeApiTests(unittest.TestCase):
     def test_finalized_upload_cannot_be_reopened_or_modified(self):
         payload = b"finalized-source"
         manifest = {
-            "schema": 1,
+            "schema": 2,
             "files": [{
+                "role": "base",
                 "name": "one-piece.nsp",
                 "size_bytes": len(payload),
                 "sha256": None,
