@@ -150,10 +150,12 @@ private struct LauncherView: View {
             let partial = doc.appendingPathComponent("romfs.img.part")
             let backup = doc.appendingPathComponent("romfs.img.previous")
             var failure: String?
+            var coordinatedRead = false
             let scoped = source.startAccessingSecurityScopedResource()
             defer { if scoped { source.stopAccessingSecurityScopedResource() } }
             var coordinationError: NSError?
             NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
+                coordinatedRead = true
                 do {
                     try? fm.removeItem(at: partial)
                     try fm.copyItem(at: coordinated, to: partial)
@@ -176,6 +178,9 @@ private struct LauncherView: View {
                 }
             }
             if let coordinationError, failure == nil { failure = coordinationError.localizedDescription }
+            if !coordinatedRead, failure == nil {
+                failure = "ระบบไม่สามารถเปิดอ่านไฟล์ที่เลือกได้"
+            }
             DispatchQueue.main.async {
                 importingGameData = false
                 if let failure {
