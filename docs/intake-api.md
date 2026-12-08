@@ -27,6 +27,14 @@ checked against the exact allowlist.
 
 1. `GET /health` — liveness only.
 2. `POST /v1/uploads` — JSON manifest; returns an upload ID and chunk size.
+
+The manifest is schema 2 and contains only `base`, `update` and `dlc`
+package roles. Exactly one Base package is required; multiple Update and DLC
+packages are allowed. Each entry must be NSP, XCI, NSZ or XCZ. The validator
+checks the declared roles and file metadata, but these are client declarations:
+after finalization, a separate trusted package inspector must verify actual
+Base/Update/DLC title-ID and version relationships before survey. NUP and
+archive uploads are outside this project's three-component intake contract.
 3. `PUT /v1/uploads/{id}/files/{index}` — raw bytes with
    `Content-Range: bytes start-end/total`. Chunks must be sequential, at most
    the configured chunk size, and retried from the last acknowledged offset.
