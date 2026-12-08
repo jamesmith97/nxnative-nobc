@@ -59,6 +59,13 @@ class SourceManifestTests(unittest.TestCase):
                 "files": [row("base-1.nsp"), row("base-2.nsp")],
             })
 
+    def test_rejects_non_string_component_role(self):
+        with self.assertRaises(MODULE.ManifestError):
+            MODULE.validate_manifest({
+                "schema": 2,
+                "files": [row(role=["base"])],
+            })
+
     def test_rejects_unknown_component_role(self):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({
