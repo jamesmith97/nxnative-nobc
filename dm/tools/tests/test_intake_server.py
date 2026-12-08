@@ -74,6 +74,47 @@ class IntakeApiTests(unittest.TestCase):
         self.assertEqual(result["files"][0]["sha256"], digest)
         self.assertEqual(result["files"][0]["role"], "base")
 
+    def test_streamed_upload_preserves_base_update_and_dlc_roles(self):
+        payloads = (b"base-package", b"update-package", b"dlc-package")
+        roles = ("base", "update", "dlc")
+        manifest = {
+            "schema": 2,
+            "files": [
+                {
+                    "role": role,
+                    "name": role + ".nsp",
+                    "size_bytes": len(payload),
+                    "sha256": None,
+                    "hash_status": "pending_server_verification",
+                }
+                for role, payload in zip(roles, payloads)
+            ],
+        }
+        _, created = self.request(
+            "/v1/uploads", json.dumps(manifest).encode(), "POST",
+            {"Content-Type": "application/json"},
+        )
+        upload_id = created["upload_id"]
+        for index, payload in enumerate(payloads):
+            _, chunk = self.request(
+                "/v1/uploads/" + upload_id + "/files/" + str(index),
+                payload, "PUT",
+                {"Content-Range": "bytes 0-" + str(len(payload) - 1) + "/" + str(len(payload))},
+            )
+            self.assertTrue(chunk["complete"])
+        _, result = self.request(
+            "/v1/uploads/" + upload_id + "/finalize", b"{}", "POST",
+            {"Content-Type": "application/json"},
+        )
+        self.assertTrue(result["integrity_verified"])
+        self.assertEqual([item["role"] for item in result["files"]], list(roles))
+        self.assertEqual(
+            [item["sha256"] for item in result["files"]],
+            [hashlib.sha256(payload).hexdigest() for payload in payloads],
+        )
+        self.assertFalse(result["ready_for_survey"])
+        self.assertFalse(result["build_enabled"])
+
     def test_recovers_unacknowledged_bytes_after_crash(self):
         payload = b"recovery-test-payload"
         manifest = {
