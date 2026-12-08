@@ -219,7 +219,11 @@ def identity(img, title='', version='', build=''):
         if len(head) != HEAD.size: raise ValueError(f'not a RomFS image: {img}')
         magic, ioff, isz, _ = HEAD.unpack(head)
         if magic != MAGIC or ioff < HEAD.size or ioff > size or isz != size - ioff: raise ValueError(f'incomplete or invalid RomFS image: {img}')
+        # Match romfs_id_of_image() in dm/host/romfs_identity.h:
+        # hash the 32-byte header first, then the index in little-endian 64-bit words.
         h, rest = _FNV_OFFSET, b''
+        for word in struct.unpack('<4Q', head):
+            h = ((h ^ word) * _FNV_PRIME) & _MASK
         f.seek(ioff)
         left = isz
         while left:
