@@ -7,8 +7,9 @@ Purpose: produce a Thai-first iOS launcher/runtime package for the user's own Ja
 
 1. **Smaller IPA**
    - Measure the current IPA by component before changing packaging.
-   - Separate runtime/app resources from game data only where the current Nxnative loader supports an external game-data location.
-   - Prefer importing user-owned game data into app-managed storage; validate free space, file integrity, title ID, version and update compatibility.
+   - Use exactly three game-source components: Base, Update and DLC.
+   - Keep those source packages separate from the IPA build; the host build pipeline prepares runtime data from them.
+   - Do not require the user to supply a standalone `romfs.img`, prepared RomFS image, or another intermediate game-data format.
    - Do not claim a size reduction target until a baseline and reproducible build exist.
 2. **Thai-first launcher**
    - Thai is the default locale.
@@ -27,52 +28,45 @@ Purpose: produce a Thai-first iOS launcher/runtime package for the user's own Ja
 
 ## Source-survey findings (verified in repository source)
 
-### External game data is already supported for RomFS
+### Game source contract: Base + Update + DLC only
 
-- `dm/ios/tools/build_ipa.sh` documents `DM_COPY_ROMFS=NO`: the game RomFS is omitted from the IPA.
-- In that mode the build writes `romfs.id` into the app bundle. `dm/ios/Sources/main.m` accepts only a complete `Documents/romfs.img` whose identity matches that build; it also supports a `Documents/romfs` folder fallback. The locator checks the app bundle only as a fallback for normal bundled builds.
-- `dm/tools/romfs_image.py` creates the single-file RomFS image. `scripts/push_romfs.sh` transfers it to the app's `Documents/romfs.img` and verifies the remote byte count before renaming the `.part` file.
-- `dm/ios/tests/test_romfs_startup.py` exercises the actual locator, including slim-build identity rejection and a valid external image. `dm/ios/tests/test_ipa_unsigned.py` verifies that `DM_COPY_ROMFS=NO` omits RomFS while retaining the runtime and identity marker.
+This project uses exactly these three source components:
 
-**Conclusion:** the runtime already has a tested external-storage path for the main RomFS. This makes a slim IPA technically viable without inventing a new resolver. It does not mean the app currently imports the data itself: the existing transfer script requires a connected device and developer tooling, so an iPhone-native import workflow remains separate work.
+1. **Base** — the Japanese-region ONE PIECE base-game package.
+2. **Update** — the matching game update package/version.
+3. **DLC** — the add-on-content packages belonging to that Base title.
 
-### DLC and other resources
+The repository's existing `scripts/build_ipa_from_nsp.py` is the host-side preparation pipeline. It reads package metadata, groups Base/Update/DLC by title ID and version, extracts the selected game version, and prepares the runtime resources used by Nxnative. For NSP-family packages, the user's own `prod.keys` is an extraction prerequisite; it is a protected build secret, not a fourth game component.
 
-- `main.m` resolves add-on content from `Documents/aoc` before the bundled `<App>/aoc`; an empty Documents folder explicitly overrides bundled DLC.
-- The existing `push_romfs.sh` synchronizes DLC through AFC when available. Its comments explicitly warn that the `devicectl` path cannot safely replace DLC in the same way.
-- Shader libraries and runtime resources remain packaged with the app. The current evidence does not justify moving them out.
+**Project scope decision:** Base, Update and DLC are the only game inputs. A standalone `romfs.img`, a prepared RomFS image, a dump folder, a NUP container, or an existing build folder is not an additional user-facing input requirement for this project. Intermediate files created internally by the existing host pipeline are implementation details and must not be presented as files the user needs to provide.
 
-### Packaging and launcher observations
+### Runtime and packaging facts
 
-- `pack_ipa.py` already packs the app, shaders, add-on content and RomFS from separate source mappings, supports skip rules and incremental reuse, and has regression tests for archive integrity and repeat builds.
-- `Launcher.swift`, `LauncherRow.swift`, `LauncherSettings.swift` and `GameMenu.swift` currently contain many hard-coded English strings. Settings labels, notes and choice labels are generated from `dm/games/settings.tsv` and game control metadata, so translating only the SwiftUI chrome would leave substantial English text visible.
-- `dm/ios/project.yml` currently has no localization resource catalog configured. A complete Thai-first pass must cover launcher chrome, dynamic setting metadata, game-language labels, errors/status text, and the in-game menu.
+- The current Nxnative runtime has an internal RomFS loading contract and an add-on-content resolver. Those implementation details do not change the project's source contract: the build starts from Base + Update + DLC.
+- The current Launcher source still contains legacy controls for importing a prepared `.img` and a prepared DLC image folder. These controls are **not** the agreed Base/Update/DLC intake flow and must not be represented as completion of that requirement.
+- Direct on-device NSP extraction/import is not implemented or verified. Do not claim that the iPhone Launcher can currently install Base.nsp, Update.nsp or DLC NSP packages.
+- Keep game packages, keys and extracted payloads out of Git and public workflow artifacts. Use a protected intake/build workspace and remove temporary keys after extraction.
+- Keep shader libraries and runtime resources in the app unless a measured, tested packaging change proves that moving them is safe.
 
-These findings are source-level evidence. No IPA has yet been built or inspected for this project, and no Japanese ONE PIECE dump has been surveyed.
+### Thai Launcher and title identity
 
-### Title-ID guardrail
+- Thai is the default launcher language. The audit must include launcher chrome, dynamic setting metadata, game-language labels, validation/error/status messages, accessibility labels and the in-game menu.
+- The repository path `dm/games/01002B00111A2000/` is identified by its own profile as **Hyrule Warriors: Age of Calamity**. It must not be reused as the ONE PIECE title ID.
+- No ONE PIECE Japan title ID, region, Base/Update relationship, version or DLC ownership relationship is asserted until the supplied package metadata has been inspected.
 
-- The repository path `dm/games/01002B00111A2000/` is explicitly identified by its own `game.tsv` and README as **Hyrule Warriors: Age of Calamity**, not a ONE PIECE title. It is an existing sample profile only and must not be reused as the OPPW4 Japan title ID.
-- The current `dm/games/README.md` profile index lists Hyrule Warriors profiles but no entry named ONE PIECE Pirate Warriors 4. This is only a repository-index finding; it does not identify the user's dump or prove which Japanese title ID it uses.
-- No OPPW4 Japan title ID, region, base/update version or DLC relationship is asserted until the user's supplied control metadata and source files are inspected.
+These are repository source findings and scope decisions. They do not claim that the game packages have already been surveyed or that a new IPA has been built.
 
-## Game package input and runtime separation
+## Base / Update / DLC preparation flow
 
-The user's game source is maintained separately from the iOS application. The supported source layout is:
+1. Receive the user's Base, Update and DLC packages in a private workspace.
+2. Verify each package's actual bytes, size and SHA-256; reject incomplete or invalid files.
+3. Use the package metadata—not filenames alone—to identify the Base title ID, Update version and DLC title-ID relationship.
+4. Run the existing `scripts/build_ipa_from_nsp.py` survey path against that package set, using the user's own `prod.keys` only through a protected temporary file.
+5. Review the survey and confirm the correct Japanese ONE PIECE identity before creating or changing its game profile.
+6. Continue the host build pipeline only after package relationships and profile assumptions are verified.
+7. Build and validate the slim IPA only after the game-data preparation, CI and supported macOS/Xcode checks pass.
 
-- Base game: a base `.nsp` (or supported XCI/NSZ/XCZ package).
-- Update: zero or more update packages, selected by the package metadata/version.
-- DLC: separate add-on-content packages; these are not merged into the IPA.
-
-The existing `scripts/build_ipa_from_nsp.py` pipeline scans package content metadata, groups base/update/DLC by title ID, extracts the selected game version, and produces the runtime data separately from the app. The script requires the user's own `prod.keys` for NSP/XCI package extraction. An already-extracted dump can instead use the documented `base/`, `updates/<version>/`, and `dlc/` layout without package keys.
-
-The iOS runtime's current external-data contract is **not raw NSP import**:
-- Main game data is loaded from `Documents/romfs.img` (or the existing folder fallback where permitted) and checked against the build's `romfs.id` when present.
-- Add-on content is resolved from `Documents/aoc` before bundled `<App>/aoc`.
-- Therefore, Base.nsp / Update.nsp / DLC remain source inputs to the preparation pipeline; they are not copied into the IPA and are not currently consumed directly by the iOS launcher.
-- The SwiftUI import control currently accepts a prepared `.img` file only. It does not yet import raw NSPs or a DLC directory from Files.
-
-Do not describe the launcher as supporting direct Base.nsp, Update.nsp, or DLC import until that feature is implemented and tested. The target UX is to keep the IPA small and the game packages/data separate, with a reliable import path for the prepared RomFS image and DLC data.
+Do not ask the user to provide `romfs.img` or describe a prepared-image importer as the intended workflow. Do not claim direct NSP import from the iPhone Launcher until it has actually been implemented and tested.
 
 ## Work plan
 
@@ -94,13 +88,14 @@ Do not describe the launcher as supporting direct Base.nsp, Update.nsp, or DLC i
 - Do not claim the reference IPA was reconstructed, validated or inspected unless all supplied parts are actually available and the resulting archive passes verification.
 
 
-### Latest implementation log (2026-12-08, separate DLC import)
+### Scope correction (2026-12-08): Base / Update / DLC only
 
-- Added a Thai Launcher action to select a prepared DLC `aoc/` folder from Files.
-- The importer copies the folder to `Documents/aoc.importing`, checks that at least one numeric-index `.img` exists, checks each image is a regular non-empty file, verifies copied image count and sizes, then promotes it to `Documents/aoc` with backup/rollback.
-- Uses security-scoped access and `NSFileCoordinator` for the selected folder.
-- This is a **prepared DLC image folder importer**, not a raw DLC NSP installer. Base.nsp / Update.nsp / DLC NSPs still require the host preparation pipeline and the user's own keys.
-- Source-level verification after commit confirmed the picker, destination paths, numeric filename guard, size/count checks, backup rollback and security-scope/coordinator calls. No Xcode/Swift compile, CI run or device test has yet verified this change; keep PR Draft.
+- The agreed game-source contract is exactly Base + Update + DLC.
+- The existing prepared `.img` and prepared `aoc/` folder pickers are legacy implementation paths, not the required user workflow. Do not count them as satisfying Base/Update/DLC intake.
+- Do not request or require a standalone `romfs.img` from the user. The host build pipeline is responsible for transforming the three source components into whatever internal runtime layout Nxnative currently requires.
+- Direct on-device NSP package import is not yet implemented or tested. Until that exists, package extraction belongs to the host build pipeline; do not claim the Launcher installs NSPs.
+- No game package identity or IPA build result is asserted by this scope correction.
+
 
 ## Progress reporting
 
