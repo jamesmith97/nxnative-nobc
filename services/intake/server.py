@@ -312,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("uploaded byte count mismatch")
                     if expected["sha256"] and actual != expected["sha256"]:
                         raise ValueError("uploaded SHA-256 mismatch")
-                    verified.append({"name": expected["name"], "size_bytes": size, "sha256": actual})
+                    verified.append({"role": expected["role"], "name": expected["name"], "size_bytes": size, "sha256": actual})
                 state["status"] = "integrity_verified"
                 state["verified_files"] = verified
                 state["finalized_at"] = time.time()
