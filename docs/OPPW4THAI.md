@@ -93,6 +93,15 @@ Do not describe the launcher as supporting direct Base.nsp, Update.nsp, or DLC i
 - A secure browser session/token broker is still required before exposing the intake API publicly.
 - Do not claim the reference IPA was reconstructed, validated or inspected unless all supplied parts are actually available and the resulting archive passes verification.
 
+
+### Latest implementation log (2026-12-08, separate DLC import)
+
+- Added a Thai Launcher action to select a prepared DLC `aoc/` folder from Files.
+- The importer copies the folder to `Documents/aoc.importing`, checks that at least one numeric-index `.img` exists, checks each image is a regular non-empty file, verifies copied image count and sizes, then promotes it to `Documents/aoc` with backup/rollback.
+- Uses security-scoped access and `NSFileCoordinator` for the selected folder.
+- This is a **prepared DLC image folder importer**, not a raw DLC NSP installer. Base.nsp / Update.nsp / DLC NSPs still require the host preparation pipeline and the user's own keys.
+- Source-level verification after commit confirmed the picker, destination paths, numeric filename guard, size/count checks, backup rollback and security-scope/coordinator calls. No Xcode/Swift compile, CI run or device test has yet verified this change; keep PR Draft.
+
 ## Progress reporting
 
 Report completed work by verified milestones, not estimated percentages. Record CI results, commit IDs, source survey findings and unresolved blockers in the PR.
