@@ -76,6 +76,24 @@ class Identity(unittest.TestCase):
             c = subprocess.run([str(self.check), 'of', str(img)], capture_output=True, text=True, check=True).stdout.strip()
             self.assertTrue(image.same_identity(c, image.identity(img)), c)
 
+    def test_header_bytes_are_part_of_the_identity(self):
+        # Keep the image length and index unchanged while changing only the header's entry count.
+        # Both implementations must include all 32 header bytes in the FNV-1a identity.
+        import struct
+        with tempfile.TemporaryDirectory() as t:
+            changed = Path(t) / 'header-changed.img'
+            data = bytearray(self.wanted.read_bytes())
+            count = struct.unpack_from('<Q', data, 24)[0]
+            struct.pack_into('<Q', data, 24, count + 1)
+            changed.write_bytes(data)
+            python_identity = image.identity(changed)
+            c_identity = subprocess.run(
+                [str(self.check), 'of', str(changed)],
+                capture_output=True, text=True, check=True
+            ).stdout.strip()
+            self.assertTrue(image.same_identity(c_identity, python_identity), c_identity)
+            self.assertFalse(image.same_identity(image.identity(self.wanted), python_identity))
+
     def test_identity_file_is_written_and_read_back(self):
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / 'romfs.id'
