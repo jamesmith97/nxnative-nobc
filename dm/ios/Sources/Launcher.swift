@@ -167,7 +167,7 @@ private struct LauncherView: View {
                 HStack {
                     Label("แพ็กเกจเกม", systemImage: "shippingbox")
                     Spacer()
-                    Text("Base · Update · DLC")
+                    Text("Base · อัปเดต · DLC")
                         .foregroundStyle(.secondary)
                         .font(.footnote.weight(.medium))
                 }
