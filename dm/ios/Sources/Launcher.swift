@@ -234,6 +234,16 @@ private struct LauncherView: View {
             var coordinatedRead = false
             let scoped = source.startAccessingSecurityScopedResource()
             defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+            // Recover an interrupted replacement before staging another import.
+            // If the new target exists, promotion completed; otherwise restore the last known-good folder.
+            if fm.fileExists(atPath: backup.path) {
+                if !fm.fileExists(atPath: target.path) {
+                    do { try fm.moveItem(at: backup, to: target) }
+                    catch { failure = "กู้คืนโฟลเดอร์ DLC เดิมไม่สำเร็จ: \\(error.localizedDescription)" }
+                } else {
+                    try? fm.removeItem(at: backup)
+                }
+            }
             var coordinationError: NSError?
             NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
                 coordinatedRead = true
@@ -247,12 +257,17 @@ private struct LauncherView: View {
                     guard !images.isEmpty else {
                         throw NSError(domain: "NxNative.DLCImport", code: 2, userInfo: [NSLocalizedDescriptionKey: "ไม่พบไฟล์ DLC .img ในโฟลเดอร์"])
                     }
+                    guard entries.count == images.count else {
+                        throw NSError(domain: "NxNative.DLCImport", code: 3, userInfo: [NSLocalizedDescriptionKey: "โฟลเดอร์ DLC ต้องมีเฉพาะไฟล์ .img โดยตรง ไม่มีโฟลเดอร์ย่อยหรือไฟล์ชนิดอื่น"])
+                    }
+                    var seenIndices = Set<Int>()
                     for image in images {
                         let name = image.deletingPathExtension().lastPathComponent
                         let values = try image.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey])
-                        guard name.range(of: "^[0-9]+$", options: .regularExpression) != nil,
+                        guard let index = Int(name), (1...2000).contains(index),
+                              seenIndices.insert(index).inserted,
                               values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0 else {
-                            throw NSError(domain: "NxNative.DLCImport", code: 3, userInfo: [NSLocalizedDescriptionKey: "ไฟล์ DLC ต้องเป็นไฟล์ .img ชื่อเลขลำดับและมีข้อมูล"])
+                            throw NSError(domain: "NxNative.DLCImport", code: 4, userInfo: [NSLocalizedDescriptionKey: "ไฟล์ DLC ต้องเป็นไฟล์ .img ชื่อเลขลำดับ 1–2000 ไม่ซ้ำ และมีข้อมูล"])
                         }
                     }
                     try? fm.removeItem(at: partial)
