@@ -47,7 +47,7 @@ def validate_manifest(data: Any) -> dict[str, Any]:
         if not isinstance(item, dict):
             raise ManifestError(f"{prefix} must be an object")
         role = item.get("role")
-        if role not in COMPONENT_ROLES:
+        if not isinstance(role, str) or role not in COMPONENT_ROLES:
             raise ManifestError(f"{prefix}.role must be base, update, or dlc")
         component_counts[role] += 1
 
