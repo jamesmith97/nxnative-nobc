@@ -100,7 +100,7 @@ private struct LauncherView: View {
             case .failure(let error):
                 let ns = error as NSError
                 if error is CancellationError || (ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError) { return }
-                gameDataNote = "เลือกไฟล์เกมไม่สำเร็จ: \\(error.localizedDescription)"
+                gameDataNote = "เลือกไฟล์เกมไม่สำเร็จ: \(error.localizedDescription)"
             }
         }
         .confirmationDialog(dmThai(SaveSyncReport.chooseTitle), isPresented: isAsking(.choose), titleVisibility: .visible, presenting: report) { r in
@@ -197,11 +197,11 @@ private struct LauncherView: View {
             DispatchQueue.main.async {
                 importingGameData = false
                 if let failure {
-                    gameDataNote = "นำเข้าไม่สำเร็จ: \\(failure)"
+                    gameDataNote = "นำเข้าไม่สำเร็จ: \(failure)"
                 } else {
                     let finalAttributes = try? fm.attributesOfItem(atPath: target.path)
                     let size = (finalAttributes?[.size] as? NSNumber)?.int64Value ?? 0
-                    gameDataNote = "นำเข้าไฟล์แล้ว (\\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))). ระบบจะตรวจ RomFS และ romfs.id อีกครั้งเมื่อเริ่มเกม"
+                    gameDataNote = "นำเข้าไฟล์แล้ว (\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))). ระบบจะตรวจ RomFS และ romfs.id อีกครั้งเมื่อเริ่มเกม"
                 }
             }
         }
