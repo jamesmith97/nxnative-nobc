@@ -50,7 +50,19 @@ h1{font-size:clamp(27px,5vw,42px);line-height:1.15;margin:8px 0 10px}p{color:var
  <div class="steps"><div class="step"><b>01 · จัดหมวด</b>Base / Update / DLC</div><div class="step"><b>02 · ตรวจ SHA-256</b>คำนวณจากไบต์จริงบนเซิร์ฟเวอร์</div><div class="step"><b>03 · ตรวจ Title ID</b>ยืนยันความสัมพันธ์ของแพ็กเกจ</div><div class="step"><b>04 · สำรวจเกม</b>สร้าง Survey และตรวจโปรไฟล์</div></div>
  <p class="small" style="margin-top:14px">Update และ DLC อาจมีหลายแพ็กเกจ ส่วน Base ต้องมีเพียงหนึ่งแพ็กเกจ ระบบจะยังไม่อนุญาตให้เริ่ม Survey จนกว่าจะตรวจไบต์จริงและ metadata ผ่าน</p>
 </section>
-<div class="notice"><b>สถานะการเชื่อมต่อ:</b> หน้านี้จัดหมวดไฟล์และส่งออก Manifest เท่านั้น Backend ยังไม่เปิดรับไฟล์และยังไม่สั่ง GitHub Actions จึงยังไม่มีการอัปโหลดหรือ Build IPA</div>
+<section class="panel">
+ <h2 style="font-size:18px;margin:0 0 12px">3 · อัปโหลดเข้าเซิร์ฟเวอร์ส่วนตัว</h2>
+ <p class="small">ใช้ HTTPS endpoint และ Bearer Token ที่ผู้ดูแลเซิร์ฟเวอร์สร้างให้เท่านั้น Token จะอยู่ในหน่วยความจำของหน้านี้ ไม่ถูกบันทึกหรือฝังใน Repository</p>
+ <label for="intake-endpoint">Intake HTTPS URL</label>
+ <input id="intake-endpoint" type="url" placeholder="https://your-private-intake.example" autocomplete="url" style="display:block;width:100%;margin:6px 0 12px;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0b1220;color:var(--text)">
+ <label for="intake-token">Upload Token (ห้ามส่งให้ผู้อื่น)</label>
+ <input id="intake-token" type="password" placeholder="วาง Token ที่สร้างบนเซิร์ฟเวอร์" autocomplete="off" style="display:block;width:100%;margin:6px 0 12px;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0b1220;color:var(--text)">
+ <button class="btn" type="button" id="upload-packages" disabled>อัปโหลด Base / Update / DLC</button>
+ <progress id="upload-progress" value="0" max="100" style="display:block;width:100%;margin-top:14px"></progress>
+ <div id="upload-progress-text" class="small">0%</div>
+ <p id="upload-status" class="small" role="status" aria-live="polite">ยังไม่ได้เริ่มอัปโหลด</p>
+</section>
+<div class="notice"><b>ข้อจำกัด:</b> ต้องมีเซิร์ฟเวอร์ HTTPS ที่ deploy แล้ว, Persistent Volume, Origin allowlist และ Token ที่ตั้งค่าตรงกันก่อน การตรวจ SHA-256 จะทำบนเซิร์ฟเวอร์ หลังรับไฟล์ยังต้องตรวจ Title ID / เวอร์ชันก่อน Survey และยังไม่สั่ง Build IPA อัตโนมัติ</div>
 <footer class="small" style="margin-top:22px">Nxnative · OPPW4THAI · รองรับแพ็กเกจ NSP / XCI / NSZ / XCZ เท่านั้น · ไม่รับไฟล์ Keys หรือไฟล์บีบอัดแทนแพ็กเกจเกม</footer>
 </main>
 <script>
@@ -58,6 +70,7 @@ const roles=["base","update","dlc"];
 const labels={base:"Base",update:"Update",dlc:"DLC"};
 const inputs=Object.fromEntries(roles.map(role=>[role,document.querySelector("#"+role)]));
 const selected={base:[],update:[],dlc:[]};
+window.nxnativeSelectedFiles=selected;
 const filesEl=document.querySelector("#files"),clearButton=document.querySelector("#clear"),manifestButton=document.querySelector("#manifest");
 const fmt=n=>n<1024**3?(n/1024**2).toFixed(1)+" MB":(n/1024**3).toFixed(2)+" GB";
 const supported=name=>/\.(nsp|xci|nsz|xcz)$/i.test(name);
@@ -89,6 +102,7 @@ function render(){
  }
  if(!count){filesEl.innerHTML='<div class="small">ยังไม่มีไฟล์ที่เลือก</div>'}
  clearButton.disabled=!count;manifestButton.disabled=selected.base.length!==1;
+ const uploadButton=document.querySelector("#upload-packages");if(uploadButton)uploadButton.disabled=selected.base.length!==1;
 }
 for(const role of roles){
  document.querySelector("#choose-"+role).addEventListener("click",()=>inputs[role].click());
@@ -109,4 +123,4 @@ manifestButton.addEventListener("click",()=>{
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nxnative-base-update-dlc-manifest.json";a.click();URL.revokeObjectURL(url);
 });
 render();
-</script></body></html>
+</script><script src="./intake-upload.js" defer></script></body></html>
