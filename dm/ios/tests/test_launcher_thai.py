@@ -364,7 +364,7 @@ class LauncherThaiTests(unittest.TestCase):
 
 
     def test_launcher_uses_only_the_three_agreed_game_source_components(self):
-        self.assertIn("Base · Update · DLC", self.launcher)
+        self.assertIn("Base · อัปเดต · DLC", self.launcher)
         self.assertIn("ไฟล์ต้นทาง Base, Update และ DLC", self.launcher)
         self.assertIn("ไม่ต้องเลือกไฟล์ romfs.img หรือโฟลเดอร์ DLC ใน Launcher", self.launcher)
 
