@@ -11,6 +11,7 @@ class LauncherThaiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.row = (IOS / "LauncherRow.swift").read_text()
+        cls.launcher = (IOS / "Launcher.swift").read_text()
         cls.prewarm = (IOS / "PrewarmUpload.swift").read_text()
         cls.menu = (IOS / "GameMenu.swift").read_text()
         cls.main = (IOS / "main.m").read_text()
@@ -361,6 +362,26 @@ class LauncherThaiTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.main)
 
+
+    def test_launcher_uses_only_the_three_agreed_game_source_components(self):
+        self.assertIn("Base · Update · DLC", self.launcher)
+        self.assertIn("ไฟล์ต้นทาง Base, Update และ DLC", self.launcher)
+        self.assertIn("ไม่ต้องเลือกไฟล์ romfs.img หรือโฟลเดอร์ DLC ใน Launcher", self.launcher)
+
+    def test_launcher_does_not_expose_legacy_prepared_image_importers(self):
+        forbidden = (
+            "pickingGameData",
+            "pickingAocFolder",
+            "importGameData(from:",
+            "importAocFolder(from:",
+            "นำเข้าไฟล์เกม (RomFS.img)",
+            "นำเข้าโฟลเดอร์ DLC (aoc)",
+            "Documents/romfs.img",
+            "Documents/aoc.importing",
+        )
+        for value in forbidden:
+            with self.subTest(value=value):
+                self.assertNotIn(value, self.launcher)
 
     def test_direct_swiftui_literals_are_not_english_only(self):
         import re
