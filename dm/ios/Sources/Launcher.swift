@@ -51,6 +51,9 @@ private struct LauncherView: View {
     @State private var report: SaveSyncReport?
     @State private var asking: SaveSyncReport.Step?
     @State private var pickingCloudFolder = false
+    @State private var pickingGameData = false
+    @State private var importingGameData = false
+    @State private var gameDataNote = "เลือกไฟล์ RomFS.img ของเกมเพื่อให้แอปใช้รันเกมจากไฟล์ภายนอก IPA"
     @State private var cloudFolder = ""
     @State private var cloudNote = ""
 
@@ -89,6 +92,17 @@ private struct LauncherView: View {
                 cloudNote = "That folder could not be opened — try a different one."
             }
         }
+        .fileImporter(isPresented: $pickingGameData, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                importGameData(from: url)
+            case .failure(let error):
+                let ns = error as NSError
+                if error is CancellationError || (ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError) { return }
+                gameDataNote = "เลือกไฟล์เกมไม่สำเร็จ: \\(error.localizedDescription)"
+            }
+        }
         .confirmationDialog(dmThai(SaveSyncReport.chooseTitle), isPresented: isAsking(.choose), titleVisibility: .visible, presenting: report) { r in
             Button(dmThai(r.localLabel(here: "iPhone"))) { go(r.localChoice) }
             Button(dmThai(r.cloudLabel)) { go(r.cloudChoice) }
@@ -119,6 +133,59 @@ private struct LauncherView: View {
         }
         .onChange(of: m.values["DM_NETWORK"] ?? "") { _, _ in LanPlay.follow(m) }
         .onChange(of: m.values["DM_ROTATION"]) { _, v in if let v { dm_rotation_set(v) } }
+    }
+
+    /// Import game data separately from the app bundle. A .part file is never used by main.m.
+    private func importGameData(from source: URL) {
+        guard source.pathExtension.lowercased() == "img" else {
+            gameDataNote = "ไฟล์ไม่ถูกต้อง: กรุณาเลือกไฟล์ .img ของ RomFS"
+            return
+        }
+        importingGameData = true
+        gameDataNote = "กำลังคัดลอกไฟล์เกมไปยังพื้นที่จัดเก็บของแอป…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let fm = FileManager.default
+            let doc = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let target = doc.appendingPathComponent("romfs.img")
+            let partial = doc.appendingPathComponent("romfs.img.part")
+            let backup = doc.appendingPathComponent("romfs.img.previous")
+            var failure: String?
+            let scoped = source.startAccessingSecurityScopedResource()
+            defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+            var coordinationError: NSError?
+            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
+                do {
+                    try? fm.removeItem(at: partial)
+                    try fm.copyItem(at: coordinated, to: partial)
+                    let attributes = try fm.attributesOfItem(atPath: partial.path)
+                    guard (attributes[.size] as? NSNumber)?.int64Value ?? 0 > 0 else {
+                        throw NSError(domain: "NxNative.GameDataImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "ไฟล์เกมว่างเปล่า"])
+                    }
+                    try? fm.removeItem(at: backup)
+                    if fm.fileExists(atPath: target.path) { try fm.moveItem(at: target, to: backup) }
+                    do {
+                        try fm.moveItem(at: partial, to: target)
+                        try? fm.removeItem(at: backup)
+                    } catch {
+                        if fm.fileExists(atPath: backup.path) { try? fm.moveItem(at: backup, to: target) }
+                        throw error
+                    }
+                } catch {
+                    failure = error.localizedDescription
+                    try? fm.removeItem(at: partial)
+                }
+            }
+            if let coordinationError, failure == nil { failure = coordinationError.localizedDescription }
+            DispatchQueue.main.async {
+                importingGameData = false
+                if let failure {
+                    gameDataNote = "นำเข้าไม่สำเร็จ: \\(failure)"
+                } else {
+                    let size = (try? fm.attributesOfItem(atPath: target.path)[.size] as? NSNumber)?.int64Value ?? 0
+                    gameDataNote = "นำเข้าไฟล์แล้ว (\\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))). ระบบจะตรวจ RomFS และ romfs.id อีกครั้งเมื่อเริ่มเกม"
+                }
+            }
+        }
     }
 
     private func refreshCloudSaves() {
@@ -164,6 +231,24 @@ private struct LauncherView: View {
                 Text(dmThai("Brings back all settings this game was tested with."))
             }
             // The background save check reads the selected folder until it returns.
+            Section {
+                Button {
+                    pickingGameData = true
+                } label: {
+                    HStack {
+                        Label("นำเข้าไฟล์เกม (RomFS.img)", systemImage: "folder.badge.plus")
+                        Spacer()
+                        if importingGameData { ProgressView() }
+                    }
+                }
+                .disabled(importingGameData)
+                Text(dmThai(gameDataNote))
+                    .font(.footnote).foregroundStyle(.secondary)
+            } header: {
+                Text("ไฟล์เกม")
+            } footer: {
+                Text("IPA ทำหน้าที่เป็นตัวรันเกม ส่วนข้อมูลเกมเก็บแยกใน Documents/romfs.img และตรวจความตรงกันกับ romfs.id ก่อนนำไปใช้")
+            }
             CloudSavesSection(
                 checking: checking,
                 folder: cloudFolder,
