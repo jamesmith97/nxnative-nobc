@@ -14,6 +14,7 @@ on:
     paths:
       - 'services/intake/**'
       - 'scripts/validate_source_manifest.py'
+      - 'web/index.html'
       - 'dm/tools/tests/test_intake_server.py'
       - 'dm/tools/tests/test_source_manifest.py'
       - '.github/workflows/intake-tests.yml'
