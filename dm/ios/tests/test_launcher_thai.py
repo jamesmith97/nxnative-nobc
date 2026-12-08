@@ -202,6 +202,22 @@ class LauncherThaiTests(unittest.TestCase):
         self.assertNotRegex(settings, r'\b(?:Text|Button|Picker|Section|Label)\s*\(')
 
 
+    def test_dlc_import_recovery_and_prepared_layout_validation(self):
+        launcher = (IOS / "Launcher.swift").read_text()
+        required = (
+            'if fm.fileExists(atPath: backup.path)',
+            'try fm.moveItem(at: backup, to: target)',
+            'โฟลเดอร์ DLC ต้องมีเฉพาะไฟล์ .img โดยตรง',
+            '(1...2000).contains(index)',
+            'seenIndices.insert(index).inserted',
+            'values.isRegularFile == true',
+            'values.isSymbolicLink != true',
+            'before == after',
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, launcher)
+
     def test_launcher_header_and_runtime_status_are_localized(self):
         launcher = (IOS / "Launcher.swift").read_text()
         row = (IOS / "LauncherRow.swift").read_text()
