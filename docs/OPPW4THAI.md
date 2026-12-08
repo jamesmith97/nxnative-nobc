@@ -56,6 +56,24 @@ These findings are source-level evidence. No IPA has yet been built or inspected
 - The current `dm/games/README.md` profile index lists Hyrule Warriors profiles but no entry named ONE PIECE Pirate Warriors 4. This is only a repository-index finding; it does not identify the user's dump or prove which Japanese title ID it uses.
 - No OPPW4 Japan title ID, region, base/update version or DLC relationship is asserted until the user's supplied control metadata and source files are inspected.
 
+## Game package input and runtime separation
+
+The user's game source is maintained separately from the iOS application. The supported source layout is:
+
+- Base game: a base `.nsp` (or supported XCI/NSZ/XCZ package).
+- Update: zero or more update packages, selected by the package metadata/version.
+- DLC: separate add-on-content packages; these are not merged into the IPA.
+
+The existing `scripts/build_ipa_from_nsp.py` pipeline scans package content metadata, groups base/update/DLC by title ID, extracts the selected game version, and produces the runtime data separately from the app. The script requires the user's own `prod.keys` for NSP/XCI package extraction. An already-extracted dump can instead use the documented `base/`, `updates/<version>/`, and `dlc/` layout without package keys.
+
+The iOS runtime's current external-data contract is **not raw NSP import**:
+- Main game data is loaded from `Documents/romfs.img` (or the existing folder fallback where permitted) and checked against the build's `romfs.id` when present.
+- Add-on content is resolved from `Documents/aoc` before bundled `<App>/aoc`.
+- Therefore, Base.nsp / Update.nsp / DLC remain source inputs to the preparation pipeline; they are not copied into the IPA and are not currently consumed directly by the iOS launcher.
+- The SwiftUI import control currently accepts a prepared `.img` file only. It does not yet import raw NSPs or a DLC directory from Files.
+
+Do not describe the launcher as supporting direct Base.nsp, Update.nsp, or DLC import until that feature is implemented and tested. The target UX is to keep the IPA small and the game packages/data separate, with a reliable import path for the prepared RomFS image and DLC data.
+
 ## Work plan
 
 1. Inspect current branch, CI, packer, iOS app target, launcher/UI resources and game-profile conventions.
