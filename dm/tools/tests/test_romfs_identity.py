@@ -113,8 +113,16 @@ class Identity(unittest.TestCase):
             self.assertEqual(check(ident, self.wanted)[0], OK)
             rc, msg = check(ident, self.other)
             self.assertEqual(rc, DIFFERENT)
-            for text in ('Expected: T 1.0', 'build v0', 'Found: %d bytes' % self.other.stat().st_size, 'scripts/push_romfs.sh <device UDID> org.example.game'): self.assertIn(text, msg)
-            rc, msg = check(ident, t / 'none.img'); self.assertEqual(rc, MISSING); self.assertIn('no game file image', msg)
+            for text in (
+                'ไฟล์ภาพเกมบนอุปกรณ์นี้เป็นของเกมคนละเวอร์ชัน',
+                'คาดว่าต้องใช้: T 1.0 (build v0, %d bytes' % self.wanted.stat().st_size,
+                'พบไฟล์: %d ไบต์' % self.other.stat().st_size,
+                'scripts/push_romfs.sh <device UDID> org.example.game <RomFS.img>',
+            ):
+                self.assertIn(text, msg)
+            rc, msg = check(ident, t / 'none.img')
+            self.assertEqual(rc, MISSING)
+            self.assertIn('ไม่พบไฟล์ภาพเกมบนอุปกรณ์นี้', msg)
             cut = t / 'cut.img'; cut.write_bytes(self.wanted.read_bytes()[:-5000])
             self.assertEqual(check(ident, cut)[0], UNREADABLE)
             junk = t / 'junk.id'; junk.write_text('DMROMFSID1 title=T\n'); self.assertEqual(check(junk, self.wanted)[0], BAD)
