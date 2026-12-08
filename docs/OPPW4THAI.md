@@ -26,6 +26,14 @@ Purpose: produce a Thai-first iOS launcher/runtime package for the user's own Ja
    - No IPA build, signing, installation or merge until source survey, profile, packaging design and CI checks are ready.
    - Test on supported hardware and report untested behavior explicitly.
 
+## Implementation update — 2026-12-08
+
+- Extended the intake regression workflow to run the Thai iOS Launcher test suite alongside manifest and streaming API tests.
+- Added an end-to-end streaming API regression case with three package entries (Base, Update and DLC); it uploads each payload, finalizes the session, verifies server-computed SHA-256 values and checks that the component roles survive finalization.
+- Latest commits in this batch: `8e3a279` (CI coverage for Launcher tests) and `68cb5ef` (three-role streaming API test).
+- GitHub reports the PR head has advanced, but no workflow run or combined status is currently returned for these commits. CI is therefore **not yet verified**.
+- The intake endpoint still intentionally stops at byte-integrity verification. Package metadata/title-ID inspection and survey authorization remain a separate gate; the browser is not yet connected to the upload API.
+
 ## Source-survey findings (verified in repository source)
 
 ### Game source contract: Base + Update + DLC only
