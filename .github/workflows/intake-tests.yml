@@ -6,6 +6,7 @@ on:
       - 'services/intake/**'
       - 'scripts/validate_source_manifest.py'
       - 'web/index.html'
+      - 'web/intake-upload.js'
       - 'dm/tools/tests/test_intake_server.py'
       - 'dm/tools/tests/test_source_manifest.py'
       - 'dm/ios/Sources/Launcher.swift'
