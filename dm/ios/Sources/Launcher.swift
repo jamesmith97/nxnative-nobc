@@ -181,7 +181,8 @@ private struct LauncherView: View {
                 if let failure {
                     gameDataNote = "นำเข้าไม่สำเร็จ: \\(failure)"
                 } else {
-                    let size = (try? fm.attributesOfItem(atPath: target.path)[.size] as? NSNumber)?.int64Value ?? 0
+                    let finalAttributes = try? fm.attributesOfItem(atPath: target.path)
+                    let size = (finalAttributes?[.size] as? NSNumber)?.int64Value ?? 0
                     gameDataNote = "นำเข้าไฟล์แล้ว (\\(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))). ระบบจะตรวจ RomFS และ romfs.id อีกครั้งเมื่อเริ่มเกม"
                 }
             }
