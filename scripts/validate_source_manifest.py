@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the browser-generated Nxnative source manifest.
+"""Validate the browser-generated Base / Update / DLC source manifest.
 
 This validates manifest structure and client-reported metadata only. It does not
 verify file bytes, package signatures, title IDs, or Nintendo package integrity.
@@ -19,35 +19,38 @@ PACKAGE_TYPES = {
     ".xci": "XCI package",
     ".nsz": "NSZ package",
     ".xcz": "XCZ package",
-    ".nup": "NUP container",
 }
-ARCHIVE_SUFFIXES = {".zip", ".7z", ".rar"}
+COMPONENT_ROLES = {"base", "update", "dlc"}
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$", re.IGNORECASE)
 
 
 class ManifestError(ValueError):
-    """The source manifest is malformed or unsafe to process."""
+    """The manifest is malformed or unsafe to process."""
 
 
 def validate_manifest(data: Any) -> dict[str, Any]:
-    if not isinstance(data, dict) or isinstance(data.get("schema"), bool) or data.get("schema") != 1:
-        raise ManifestError("schema must be 1")
+    if not isinstance(data, dict) or isinstance(data.get("schema"), bool) or data.get("schema") != 2:
+        raise ManifestError("schema must be 2")
     files = data.get("files")
     if not isinstance(files, list) or not files:
         raise ManifestError("files must be a non-empty array")
     if len(files) > 100:
-        raise ManifestError("at most 100 files may be listed")
+        raise ManifestError("at most 100 package files may be listed")
 
     normalized = []
     names: set[str] = set()
-    package_count = 0
-    archive_count = 0
+    component_counts = {role: 0 for role in COMPONENT_ROLES}
     total_bytes = 0
 
     for index, item in enumerate(files):
         prefix = f"files[{index}]"
         if not isinstance(item, dict):
             raise ManifestError(f"{prefix} must be an object")
+        role = item.get("role")
+        if role not in COMPONENT_ROLES:
+            raise ManifestError(f"{prefix}.role must be base, update, or dlc")
+        component_counts[role] += 1
+
         name = item.get("name")
         if not isinstance(name, str) or not name or len(name) > 255:
             raise ManifestError(f"{prefix}.name must be 1–255 characters")
@@ -76,40 +79,37 @@ def validate_manifest(data: Any) -> dict[str, Any]:
             raise ManifestError(f"{prefix}.hash_status must confirm server verification is pending")
 
         suffix = PurePosixPath(name).suffix.lower()
-        if suffix in PACKAGE_TYPES:
-            category = "package"
-            package_count += 1
-        elif suffix in ARCHIVE_SUFFIXES:
-            category = "archive_requires_extraction"
-            archive_count += 1
-        else:
-            raise ManifestError(f"unsupported source extension: {suffix or '(none)'}")
+        if suffix not in PACKAGE_TYPES:
+            raise ManifestError(
+                f"unsupported game package extension for {role}: {suffix or '(none)'}"
+            )
 
         total_bytes += size
         normalized.append({
+            "role": role,
             "name": name,
             "size_bytes": size,
             "sha256": digest.lower() if digest else None,
-            "category": category,
+            "category": "package",
         })
 
+    if component_counts["base"] != 1:
+        raise ManifestError("exactly one Base package is required")
+    # The build pipeline can process multiple ordered updates and multiple DLC packages.
+    # Their actual title IDs and versions are verified from package metadata after upload.
     return {
-        "schema": 1,
+        "schema": 2,
         "valid": True,
         "metadata_trust": "client_reported_unverified",
         "integrity_verified": False,
         "integrity_note": "The receiving service must hash the uploaded bytes before accepting them.",
         "file_count": len(normalized),
-        "package_count": package_count,
-        "archive_count": archive_count,
+        "package_count": len(normalized),
+        "component_counts": component_counts,
         "total_bytes": total_bytes,
-        "ready_for_upload_verification": package_count > 0,
+        "ready_for_upload_verification": True,
         "ready_for_survey": False,
-        "next_gate": (
-            "re-hash uploaded bytes, inspect package metadata, then run survey"
-            if package_count else
-            "extract the archive in an isolated workspace and inventory its contents"
-        ),
+        "next_gate": "re-hash uploaded bytes, inspect Base/Update/DLC package metadata and title-ID relationships, then run survey",
         "files": normalized,
     }
 
