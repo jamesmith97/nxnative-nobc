@@ -268,7 +268,7 @@ private struct LauncherView: View {
                         guard let index = Int(name), (0...2000).contains(index),
                               seenIndices.insert(index).inserted,
                               values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0 else {
-                            throw NSError(domain: "NxNative.DLCImport", code: 4, userInfo: [NSLocalizedDescriptionKey: "ไฟล์ DLC ต้องเป็นไฟล์ .img ชื่อเลขลำดับ 1–2000 ไม่ซ้ำ และมีข้อมูล"])
+                            throw NSError(domain: "NxNative.DLCImport", code: 4, userInfo: [NSLocalizedDescriptionKey: "ไฟล์ DLC ต้องเป็นไฟล์ .img ชื่อเลขลำดับ 0–2000 ไม่ซ้ำ และมีข้อมูล"])
                         }
                     }
                     try? fm.removeItem(at: partial)
