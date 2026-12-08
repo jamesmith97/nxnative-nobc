@@ -151,19 +151,31 @@ private struct LauncherView: View {
             let backup = doc.appendingPathComponent("romfs.img.previous")
             var failure: String?
             var coordinatedRead = false
+            // Recover the last known-good image if the app was terminated after moving it aside.
+            if !fm.fileExists(atPath: target.path), fm.fileExists(atPath: backup.path) {
+                do { try fm.moveItem(at: backup, to: target) }
+                catch { failure = "กู้คืนไฟล์เกมเดิมไม่สำเร็จ: \(error.localizedDescription)" }
+            }
             let scoped = source.startAccessingSecurityScopedResource()
             defer { if scoped { source.stopAccessingSecurityScopedResource() } }
             var coordinationError: NSError?
-            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
-                coordinatedRead = true
-                do {
-                    try? fm.removeItem(at: partial)
-                    try fm.copyItem(at: coordinated, to: partial)
-                    let attributes = try fm.attributesOfItem(atPath: partial.path)
-                    guard (attributes[.size] as? NSNumber)?.int64Value ?? 0 > 0 else {
-                        throw NSError(domain: "NxNative.GameDataImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "ไฟล์เกมว่างเปล่า"])
-                    }
-                    try? fm.removeItem(at: backup)
+            if failure == nil {
+                NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
+                    coordinatedRead = true
+                    do {
+                        try? fm.removeItem(at: partial)
+                        let sourceAttributes = try fm.attributesOfItem(atPath: coordinated.path)
+                        let sourceSize = (sourceAttributes[.size] as? NSNumber)?.int64Value ?? 0
+                        guard sourceSize > 0 else {
+                            throw NSError(domain: "NxNative.GameDataImport", code: 1, userInfo: [NSLocalizedDescriptionKey: "ไฟล์เกมว่างเปล่า"])
+                        }
+                        try fm.copyItem(at: coordinated, to: partial)
+                        let attributes = try fm.attributesOfItem(atPath: partial.path)
+                        let copiedSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+                        guard copiedSize == sourceSize else {
+                            throw NSError(domain: "NxNative.GameDataImport", code: 2, userInfo: [NSLocalizedDescriptionKey: "ขนาดไฟล์หลังคัดลอกไม่ตรงกับต้นฉบับ"])
+                        }
+                        try? fm.removeItem(at: backup)
                     if fm.fileExists(atPath: target.path) { try fm.moveItem(at: target, to: backup) }
                     do {
                         try fm.moveItem(at: partial, to: target)
@@ -172,9 +184,10 @@ private struct LauncherView: View {
                         if fm.fileExists(atPath: backup.path) { try? fm.moveItem(at: backup, to: target) }
                         throw error
                     }
-                } catch {
-                    failure = error.localizedDescription
-                    try? fm.removeItem(at: partial)
+                    } catch {
+                        failure = error.localizedDescription
+                        try? fm.removeItem(at: partial)
+                    }
                 }
             }
             if let coordinationError, failure == nil { failure = coordinationError.localizedDescription }
