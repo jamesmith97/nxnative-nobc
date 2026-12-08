@@ -51,7 +51,7 @@ The upstream build instructions require Apple silicon macOS and Xcode 27.2. They
 - Repository: `jamesmith97/nxnative-nobc`.
 - Working branch: `agent/one-piece-source-intake`; PR #1 remains Draft.
 - The package survey/extraction pipeline exists in `scripts/build_ipa_from_nsp.py`.
-- The Launcher still has legacy prepared-image import controls; those controls do not satisfy the Base/Update/DLC intake requirement.
+- The legacy prepared-image and prepared-DLC-folder import controls have been removed from the Launcher. It now starts the already-prepared runtime; Base/Update/DLC package preparation remains on the host.
 - No verified ONE PIECE Base, Update and DLC package set has been surveyed in the current repository session. The title ID, region, update version and DLC relationships remain unverified.
 - No new IPA build, signing, installation or merge is claimed by this runbook update.
 
