@@ -173,7 +173,7 @@ private struct LauncherView: View {
                 }
                 Text("ระบบเตรียมเกมจาก Base, Update และ DLC ในขั้นตอนสร้าง IPA ก่อนเปิดเกม")
                     .font(.footnote)
-                Text("ไม่ต้องเลือกไฟล์ romfs.img หรือโฟลเดอร์ DLC ใน Launcher")
+                Text("ไม่ต้องเลือกไฟล์เกมแยกใน Launcher")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } header: {
