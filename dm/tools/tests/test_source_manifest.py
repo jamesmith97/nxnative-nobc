@@ -127,6 +127,21 @@ class SourceManifestTests(unittest.TestCase):
         self.assertNotIn(".7z", web)
         self.assertNotIn(".rar", web)
 
+    def test_browser_upload_client_streams_file_slices_without_persisting_token(self):
+        web_root = MODULE_PATH.parents[1] / "web"
+        page = (web_root / "index.html").read_text(encoding="utf-8")
+        client = (web_root / "intake-upload.js").read_text(encoding="utf-8")
+        self.assertIn('src="./intake-upload.js"', page)
+        self.assertIn('id="intake-endpoint"', page)
+        self.assertIn('id="intake-token"', page)
+        self.assertIn('file.slice(offset, endExclusive)', client)
+        self.assertIn('"Content-Range"', client)
+        self.assertIn('"/finalize"', client)
+        self.assertNotIn("localStorage", client)
+        self.assertNotIn("sessionStorage", client)
+        self.assertNotIn("NXNATIVE_UPLOAD_TOKEN", client)
+        self.assertIn("integrity_verified", client)
+
     def test_intake_workflow_runs_launcher_regression_for_push_and_pull_request(self):
         workflow = (Path(__file__).resolve().parents[3] / ".github/workflows/intake-tests.yml").read_text(encoding="utf-8")
         for path in ("dm/ios/Sources/Launcher.swift", "dm/ios/tests/test_launcher_thai.py"):
