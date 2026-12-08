@@ -43,7 +43,7 @@ The repository's existing `scripts/build_ipa_from_nsp.py` is the host-side prepa
 ### Runtime and packaging facts
 
 - The current Nxnative runtime has an internal RomFS loading contract and an add-on-content resolver. Those implementation details do not change the project's source contract: the build starts from Base + Update + DLC.
-- The current Launcher source still contains legacy controls for importing a prepared `.img` and a prepared DLC image folder. These controls are **not** the agreed Base/Update/DLC intake flow and must not be represented as completion of that requirement.
+- Removed the legacy prepared-`.img` and prepared-DLC-folder import controls from the iOS Launcher. The Launcher now presents Base / Update / DLC as the game-source model; it does not extract NSP packages on-device.
 - Direct on-device NSP extraction/import is not implemented or verified. Do not claim that the iPhone Launcher can currently install Base.nsp, Update.nsp or DLC NSP packages.
 - Keep game packages, keys and extracted payloads out of Git and public workflow artifacts. Use a protected intake/build workspace and remove temporary keys after extraction.
 - Keep shader libraries and runtime resources in the app unless a measured, tested packaging change proves that moving them is safe.
@@ -73,7 +73,7 @@ Do not ask the user to provide `romfs.img` or describe a prepared-image importer
 1. Inspect current branch, CI, packer, iOS app target, launcher/UI resources and game-profile conventions.
 2. Establish the supplied reference IPA's actual structure and record component sizes. Do not rely on metadata reported without successful file inspection.
 3. Inspect the user's Japanese game dump through the secure intake workflow; produce a survey and verify base/update/DLC identity.
-4. Design and test the external game-data loading path and a size report.
+4. Validate the role-aware Base / Update / DLC intake manifest, stream integrity and package metadata gate; measure IPA component sizes.
 5. Implement Thai-first launcher localization and font/layout validation.
 6. Add the verified ONE PIECE Japan game profile and game-specific fixes only when supported by binary evidence.
 7. Run CI and device validation; produce an unsigned IPA only after all required gates pass.
@@ -91,11 +91,20 @@ Do not ask the user to provide `romfs.img` or describe a prepared-image importer
 ### Scope correction (2026-12-08): Base / Update / DLC only
 
 - The agreed game-source contract is exactly Base + Update + DLC.
-- The existing prepared `.img` and prepared `aoc/` folder pickers are legacy implementation paths, not the required user workflow. Do not count them as satisfying Base/Update/DLC intake.
-- Do not request or require a standalone `romfs.img` from the user. The host build pipeline is responsible for transforming the three source components into whatever internal runtime layout Nxnative currently requires.
+- Removed the prepared `.img` and prepared `aoc/` folder pickers from the iOS Launcher; regression tests prohibit their reintroduction.
+- Do not request or require a standalone `romfs.img` from the user. The host build pipeline is responsible for transforming Base + Update + DLC into the runtime resources it needs.
 - Direct on-device NSP package import is not yet implemented or tested. Until that exists, package extraction belongs to the host build pipeline; do not claim the Launcher installs NSPs.
 - No game package identity or IPA build result is asserted by this scope correction.
 
+
+### Multi-task implementation batch (2026-12-08)
+
+- Removed the old `romfs.img` file importer and prepared `aoc/` folder importer from `dm/ios/Sources/Launcher.swift`; replaced them with a Thai information section describing Base / Update / DLC as the source model.
+- Extended `dm/ios/tests/test_launcher_thai.py` to reject the old import controls and ensure the Launcher does not mention a standalone RomFS image.
+- Reworked `web/index.html` into three separate component selectors: one Base file, zero or more Update files and zero or more DLC files. Only NSP/XCI/NSZ/XCZ packages are accepted.
+- Upgraded the source manifest contract to schema 2. Each file is assigned a `base`, `update` or `dlc` role; exactly one Base is required, while multiple Update and DLC packages are supported.
+- Updated the manifest validator, API test fixtures, browser intake tests and intake documentation. The streaming receiver now preserves each component role in its integrity-verified result.
+- The web UI still exports a manifest only. The backend is not connected to a public upload flow and no upload, survey, build or device test is claimed by this batch.
 
 ## Progress reporting
 
@@ -108,7 +117,7 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - Added Thai translations for the remaining iOS boot, RomFS, DLC, program-selection, cloud-save and progress diagnostics on the intake branch.
 - Added iOS localization regression assertions for boot diagnostics, preserved C format tokens, cloud-save fallback messages, launcher progress text, VoiceOver labels and direct SwiftUI literals.
 - Added intake API regression coverage for bearer-token rejection, out-of-order chunk rejection, exact-origin CORS preflight, and immutability after integrity finalization.
-- Confirmed from repository source that the existing slim-IPA path supports external Documents/romfs.img with a per-build identity marker, and that the existing device transfer helper is not an iPhone-native import workflow.
+- The user-facing source contract is Base + Update + DLC. The Launcher no longer exposes prepared-image import controls; host-side preparation remains responsible for internal runtime files.
 - Reconfirmed that the sample profile 01002B00111A2000 is Hyrule Warriors: Age of Calamity and must not be reused for ONE PIECE.
 
 ### Verification and blockers
