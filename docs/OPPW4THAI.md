@@ -236,3 +236,12 @@ Report completed work by verified milestones, not estimated percentages. Record 
 - copy_file() now requests O_NONBLOCK where supported, in addition to O_NOFOLLOW, then retains the descriptor-level regular-file check. Nonblocking mode is ignored for ordinary regular-file reads on supported POSIX systems.
 - Added a direct FIFO-open regression test to ensure the packer rejects the special file instead of waiting for a writer.
 - The code and regression are committed; no CI result is available yet.
+
+
+## DLC importer hardening follow-up
+
+The iOS prepared-DLC folder importer now recovers `Documents/aoc.previous` if an interrupted replacement left no active `Documents/aoc`. If the active target already exists, a leftover backup is treated as stale and cleaned before the next import.
+
+The selected prepared folder is restricted to direct regular `.img` files only. Each filename must be a unique numeric DLC index from 1 through 2000; symlinks, empty files, nested folders, and unrelated entries are rejected. The importer continues to stage, compare file counts and sizes, then atomically promote with rollback.
+
+A source-level regression assertion was added to `dm/ios/tests/test_launcher_thai.py`. The macOS/Foundation startup locator test confirms the runtime searches Documents before bundled DLC and that an empty Documents folder intentionally selects no DLC. These are source/test additions only: no current-head Actions run, Swift compile, macOS test execution, or device test has been recorded.
