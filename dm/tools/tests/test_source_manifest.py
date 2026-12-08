@@ -136,7 +136,7 @@ class SourceManifestTests(unittest.TestCase):
         self.assertIn('id="intake-token"', page)
         self.assertIn('file.slice(offset, endExclusive)', client)
         self.assertIn('"Content-Range"', client)
-        self.assertIn('"/finalize"', client)
+        self.assertIn("session.finalize_url", client)
         self.assertNotIn("localStorage", client)
         self.assertNotIn("sessionStorage", client)
         self.assertNotIn("NXNATIVE_UPLOAD_TOKEN", client)
