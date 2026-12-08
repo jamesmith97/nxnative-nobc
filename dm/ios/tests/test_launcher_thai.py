@@ -366,7 +366,7 @@ class LauncherThaiTests(unittest.TestCase):
     def test_launcher_uses_only_the_three_agreed_game_source_components(self):
         self.assertIn("Base · อัปเดต · DLC", self.launcher)
         self.assertIn("ไฟล์ต้นทาง Base, Update และ DLC", self.launcher)
-        self.assertIn("ไม่ต้องเลือกไฟล์ romfs.img หรือโฟลเดอร์ DLC ใน Launcher", self.launcher)
+        self.assertIn("ไม่ต้องเลือกไฟล์เกมแยกใน Launcher", self.launcher)
 
     def test_launcher_does_not_expose_legacy_prepared_image_importers(self):
         forbidden = (
@@ -376,7 +376,7 @@ class LauncherThaiTests(unittest.TestCase):
             "importAocFolder(from:",
             "นำเข้าไฟล์เกม (RomFS.img)",
             "นำเข้าโฟลเดอร์ DLC (aoc)",
-            "Documents/romfs.img",
+            "romfs.img",
             "Documents/aoc.importing",
         )
         for value in forbidden:
