@@ -19,6 +19,8 @@ on:
       - 'web/index.html'
       - 'dm/tools/tests/test_intake_server.py'
       - 'dm/tools/tests/test_source_manifest.py'
+      - 'dm/ios/Sources/Launcher.swift'
+      - 'dm/ios/tests/test_launcher_thai.py'
       - '.github/workflows/intake-tests.yml'
   workflow_dispatch:
 
