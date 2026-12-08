@@ -239,13 +239,14 @@ private struct LauncherView: View {
             if fm.fileExists(atPath: backup.path) {
                 if !fm.fileExists(atPath: target.path) {
                     do { try fm.moveItem(at: backup, to: target) }
-                    catch { failure = "กู้คืนโฟลเดอร์ DLC เดิมไม่สำเร็จ: \\(error.localizedDescription)" }
+                    catch { failure = "กู้คืนโฟลเดอร์ DLC เดิมไม่สำเร็จ: \(error.localizedDescription)" }
                 } else {
                     try? fm.removeItem(at: backup)
                 }
             }
             var coordinationError: NSError?
-            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
+            if failure == nil {
+                NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { coordinated in
                 coordinatedRead = true
                 do {
                     var isDirectory: ObjCBool = false
@@ -264,7 +265,7 @@ private struct LauncherView: View {
                     for image in images {
                         let name = image.deletingPathExtension().lastPathComponent
                         let values = try image.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey])
-                        guard let index = Int(name), (1...2000).contains(index),
+                        guard let index = Int(name), (0...2000).contains(index),
                               seenIndices.insert(index).inserted,
                               values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0 else {
                             throw NSError(domain: "NxNative.DLCImport", code: 4, userInfo: [NSLocalizedDescriptionKey: "ไฟล์ DLC ต้องเป็นไฟล์ .img ชื่อเลขลำดับ 1–2000 ไม่ซ้ำ และมีข้อมูล"])
@@ -296,6 +297,7 @@ private struct LauncherView: View {
                 } catch {
                     failure = error.localizedDescription
                     try? fm.removeItem(at: partial)
+                }
                 }
             }
             if let coordinationError, failure == nil { failure = coordinationError.localizedDescription }
