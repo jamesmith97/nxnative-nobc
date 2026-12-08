@@ -72,6 +72,7 @@ class IntakeApiTests(unittest.TestCase):
         self.assertFalse(result["ready_for_survey"])
         self.assertFalse(result["build_enabled"])
         self.assertEqual(result["files"][0]["sha256"], digest)
+        self.assertEqual(result["files"][0]["role"], "base")
 
     def test_recovers_unacknowledged_bytes_after_crash(self):
         payload = b"recovery-test-payload"
