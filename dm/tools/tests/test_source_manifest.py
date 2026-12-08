@@ -127,6 +127,12 @@ class SourceManifestTests(unittest.TestCase):
         self.assertNotIn(".7z", web)
         self.assertNotIn(".rar", web)
 
+    def test_intake_workflow_runs_launcher_regression_for_push_and_pull_request(self):
+        workflow = (ROOT / ".github/workflows/intake-tests.yml").read_text(encoding="utf-8")
+        for path in ("dm/ios/Sources/Launcher.swift", "dm/ios/tests/test_launcher_thai.py"):
+            with self.subTest(path=path):
+                self.assertEqual(workflow.count(f"      - '{path}'"), 2)
+
     def test_rejects_boolean_size(self):
         with self.assertRaises(MODULE.ManifestError):
             MODULE.validate_manifest({"schema": 2, "files": [row(size_bytes=True)]})
