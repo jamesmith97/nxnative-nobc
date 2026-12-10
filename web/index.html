@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Nxnative · นำเข้า Base / Update / DLC</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111c2e;--line:#26364d;--muted:#9aabc1;--text:#eef4fb;--accent:#70b7ff;--ok:#63d6a0;--warn:#f5c66b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101b2d);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:920px;margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}.brand{font-weight:800;letter-spacing:.04em}.tag{border:1px solid var(--line);border-radius:99px;padding:5px 10px;color:var(--muted);font-size:12px}
+h1{font-size:clamp(27px,5vw,42px);line-height:1.15;margin:8px 0 10px}p{color:var(--muted);margin:0 0 18px}.panel{background:rgba(17,28,46,.94);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}.component{border:1px solid var(--line);border-radius:14px;padding:15px;background:#0d1829;min-width:0}.component h3{margin:0 0 4px;font-size:17px}.component p{font-size:12px;min-height:38px;margin:0 0 12px}.component .btn{width:100%}
+.btn{border:0;border-radius:10px;padding:11px 16px;background:#2879c9;color:white;font-weight:700;cursor:pointer}.btn.secondary{background:#26364d}.btn:disabled{opacity:.4;cursor:not-allowed}input[type=file]{display:none}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.small{font-size:12px;color:var(--muted)}.files{margin-top:16px}.group{padding:12px 0;border-bottom:1px solid var(--line)}.group:last-child{border:0}.group-title{font-weight:750;margin-bottom:5px}.file{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0}.name{overflow-wrap:anywhere;font-weight:650}.meta{font-size:12px;color:var(--muted)}.pill{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:3px 8px;color:var(--muted);white-space:nowrap}.pill.ok{color:var(--ok);border-color:#28634c}.pill.warn{color:var(--warn);border-color:#70572c}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.step{padding:10px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:12px}.step b{display:block;color:var(--text);font-size:13px;margin-bottom:4px}
+.notice{border-left:3px solid var(--warn);padding:10px 12px;background:#241f16;color:#e8d5aa;border-radius:5px;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.component p{min-height:0}.steps{grid-template-columns:repeat(2,1fr)}.panel{padding:16px}}
+</style></head>
+<body><main>
+<header class="top"><div class="brand">NXNATIVE <span style="color:var(--accent)">/ OPPW4THAI</span></div><span class="tag">Base · Update · DLC</span></header>
+<h1>จัดเตรียมไฟล์เกม</h1>
+<p>เลือกไฟล์เกมตามส่วนประกอบจริง แยก Base, Update และ DLC ให้ชัดเจน ระบบจะสร้างรายการไฟล์สำหรับตรวจสอบก่อนเข้าสู่ขั้นตอนสำรวจเกม</p>
+<section class="panel">
+ <div class="row"><h2 style="font-size:18px;margin:0">1 · เลือกแพ็กเกจเกม</h2><span class="small">เลือกจาก Files หรือพื้นที่จัดเก็บในอุปกรณ์</span></div>
+ <div class="grid">
+  <div class="component">
+   <h3>Base</h3><p>แพ็กเกจเกมหลัก ต้องเลือก 1 ไฟล์</p>
+   <button class="btn" type="button" id="choose-base">เลือก Base</button>
+   <input id="base" type="file" accept=".nsp,.xci,.nsz,.xcz">
+   <div class="small" id="base-count">ยังไม่ได้เลือก</div>
+  </div>
+  <div class="component">
+   <h3>Update</h3><p>แพ็กเกจอัปเดต เลือกได้มากกว่า 1 เวอร์ชัน</p>
+   <button class="btn" type="button" id="choose-update">เลือก Update</button>
+   <input id="update" type="file" multiple accept=".nsp,.xci,.nsz,.xcz">
+   <div class="small" id="update-count">ยังไม่ได้เลือก</div>
+  </div>
+  <div class="component">
+   <h3>DLC</h3><p>แพ็กเกจเนื้อหาเสริม เลือกได้หลายไฟล์</p>
+   <button class="btn" type="button" id="choose-dlc">เลือก DLC</button>
+   <input id="dlc" type="file" multiple accept=".nsp,.xci,.nsz,.xcz">
+   <div class="small" id="dlc-count">ยังไม่ได้เลือก</div>
+  </div>
+ </div>
+ <div id="files" class="files"><div class="small">ยังไม่มีไฟล์ที่เลือก</div></div>
+ <div class="actions"><button class="btn secondary" id="clear" disabled>ล้างรายการ</button><button class="btn" id="manifest" disabled>สร้างรายการตรวจสอบ</button></div>
+</section>
+<section class="panel">
+ <h2 style="font-size:18px;margin:0 0 14px">2 · ขั้นตอนหลังเลือกไฟล์</h2>
+ <div class="steps"><div class="step"><b>01 · จัดหมวด</b>Base / Update / DLC</div><div class="step"><b>02 · ตรวจ SHA-256</b>คำนวณจากไบต์จริงบนเซิร์ฟเวอร์</div><div class="step"><b>03 · ตรวจ Title ID</b>ยืนยันความสัมพันธ์ของแพ็กเกจ</div><div class="step"><b>04 · สำรวจเกม</b>สร้าง Survey และตรวจโปรไฟล์</div></div>
+ <p class="small" style="margin-top:14px">Update และ DLC อาจมีหลายแพ็กเกจ ส่วน Base ต้องมีเพียงหนึ่งแพ็กเกจ ระบบจะยังไม่อนุญาตให้เริ่ม Survey จนกว่าจะตรวจไบต์จริงและ metadata ผ่าน</p>
+</section>
+<section class="panel">
+ <h2 style="font-size:18px;margin:0 0 12px">3 · อัปโหลดเข้าเซิร์ฟเวอร์ส่วนตัว</h2>
+ <p class="small">ใช้ HTTPS endpoint และ Bearer Token ที่ผู้ดูแลเซิร์ฟเวอร์สร้างให้เท่านั้น Token จะอยู่ในหน่วยความจำของหน้านี้ ไม่ถูกบันทึกหรือฝังใน Repository</p>
+ <label for="intake-endpoint">Intake HTTPS URL</label>
+ <input id="intake-endpoint" type="url" placeholder="https://your-private-intake.example" autocomplete="url" style="display:block;width:100%;margin:6px 0 12px;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0b1220;color:var(--text)">
+ <label for="intake-token">Upload Token (ห้ามส่งให้ผู้อื่น)</label>
+ <input id="intake-token" type="password" placeholder="วาง Token ที่สร้างบนเซิร์ฟเวอร์" autocomplete="off" style="display:block;width:100%;margin:6px 0 12px;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0b1220;color:var(--text)">
+ <button class="btn" type="button" id="upload-packages" disabled>อัปโหลด Base / Update / DLC</button>
+ <progress id="upload-progress" value="0" max="100" style="display:block;width:100%;margin-top:14px"></progress>
+ <div id="upload-progress-text" class="small">0%</div>
+ <p id="upload-status" class="small" role="status" aria-live="polite">ยังไม่ได้เริ่มอัปโหลด</p>
+</section>
+<div class="notice"><b>ข้อจำกัด:</b> ต้องมีเซิร์ฟเวอร์ HTTPS ที่ deploy แล้ว, Persistent Volume, Origin allowlist และ Token ที่ตั้งค่าตรงกันก่อน การตรวจ SHA-256 จะทำบนเซิร์ฟเวอร์ หลังรับไฟล์ยังต้องตรวจ Title ID / เวอร์ชันก่อน Survey และยังไม่สั่ง Build IPA อัตโนมัติ</div>
+<footer class="small" style="margin-top:22px">Nxnative · OPPW4THAI · รองรับแพ็กเกจ NSP / XCI / NSZ / XCZ เท่านั้น · ไม่รับไฟล์ Keys หรือไฟล์บีบอัดแทนแพ็กเกจเกม</footer>
+</main>
+<script>
+const roles=["base","update","dlc"];
+const labels={base:"Base",update:"Update",dlc:"DLC"};
+const inputs=Object.fromEntries(roles.map(role=>[role,document.querySelector("#"+role)]));
+const selected={base:[],update:[],dlc:[]};
+window.nxnativeSelectedFiles=selected;
+const filesEl=document.querySelector("#files"),clearButton=document.querySelector("#clear"),manifestButton=document.querySelector("#manifest");
+const fmt=n=>n<1024**3?(n/1024**2).toFixed(1)+" MB":(n/1024**3).toFixed(2)+" GB";
+const supported=name=>/\.(nsp|xci|nsz|xcz)$/i.test(name);
+function setStatus(role){document.querySelector("#"+role+"-count").textContent=selected[role].length?selected[role].length+" ไฟล์":"ยังไม่ได้เลือก"}
+function add(role,list){
+ const incoming=[...list];
+ if(role==="base"&&incoming.length>1){alert("Base เลือกได้เพียง 1 ไฟล์");}
+ for(const file of incoming){
+  if(!supported(file.name)){alert("ไม่รองรับไฟล์ "+file.name+" กรุณาเลือก NSP, XCI, NSZ หรือ XCZ");continue}
+  if(role==="base"){selected.base=[file];continue}
+  if(!selected[role].some(old=>old.name===file.name&&old.size===file.size&&old.lastModified===file.lastModified))selected[role].push(file);
+ }
+ render();
+}
+function render(){
+ filesEl.replaceChildren();
+ let count=0;
+ for(const role of roles){
+  const group=document.createElement("div");group.className="group";
+  const title=document.createElement("div");title.className="group-title";title.textContent=labels[role]+" ("+selected[role].length+")";group.append(title);
+  for(const file of selected[role]){
+   count++;const item=document.createElement("div");item.className="file";
+   const left=document.createElement("div"),name=document.createElement("div"),meta=document.createElement("div"),pill=document.createElement("span");
+   name.className="name";name.textContent=file.name;meta.className="meta";meta.textContent=fmt(file.size)+" · "+file.type;
+   pill.className="pill warn";pill.textContent="รอตรวจ SHA-256";left.append(name,meta);item.append(left,pill);group.append(item);
+  }
+  if(!selected[role].length){const empty=document.createElement("div");empty.className="small";empty.textContent="ยังไม่ได้เลือก";group.append(empty)}
+  filesEl.append(group);setStatus(role);
+ }
+ if(!count){filesEl.innerHTML='<div class="small">ยังไม่มีไฟล์ที่เลือก</div>'}
+ clearButton.disabled=!count;manifestButton.disabled=selected.base.length!==1;
+ const uploadButton=document.querySelector("#upload-packages");if(uploadButton)uploadButton.disabled=selected.base.length!==1;
+}
+for(const role of roles){
+ document.querySelector("#choose-"+role).addEventListener("click",()=>inputs[role].click());
+ inputs[role].addEventListener("change",()=>{add(role,inputs[role].files);inputs[role].value=""});
+}
+clearButton.addEventListener("click",()=>{for(const role of roles)selected[role]=[];render()});
+manifestButton.addEventListener("click",()=>{
+ const rows=roles.flatMap(role=>selected[role].map(file=>({
+  role,name:file.name,size_bytes:file.size,type:file.type||"application/octet-stream",
+  sha256:null,hash_status:"pending_server_verification",
+  last_modified:new Date(file.lastModified).toISOString()
+ })));
+ if(!rows.some(item=>item.role==="base"))return;
+ const data={schema:2,created_at:new Date().toISOString(),
+  notice:"รายการนี้จัดหมวด Base / Update / DLC จากข้อมูลฝั่งเบราว์เซอร์เท่านั้น เซิร์ฟเวอร์ต้องตรวจ SHA-256 จากไบต์จริงและอ่าน metadata ก่อนอนุญาต Survey",
+  components:{base:"exactly_one",update:"zero_or_more",dlc:"zero_or_more"},files:rows};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="nxnative-base-update-dlc-manifest.json";a.click();URL.revokeObjectURL(url);
+});
+render();
+</script><script src="./intake-upload.js" defer></script></body></html>

@@ -25,8 +25,11 @@ static id<MTLTexture> new_astc(void) {
 }
 static void wait_uploads(void) { for (int i = 0; i < 2000 && atomic_load(&g_up_pending); i++) usleep(1000); }
 static void read_back(id<MTLTexture> t, uint8_t out[64]) {   // 2x2 ASTC blocks = 64 bytes
-    id<MTLBuffer> dst = [g_dev newBufferWithLength:64 options:MTLResourceStorageModeShared]; res_add(dst);
+    id<MTLBuffer> dst = [g_dev newBufferWithLength:64 options:MTLResourceStorageModeShared];
+    if (!dst) { failed++; printf("  ✗ readback buffer allocation failed\n"); return; }
+    res_add(dst);
     id read = blit();
+    if (!read) { failed++; printf("  ✗ readback blit encoder unavailable\n"); return; }
     [read copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(8, 8, 1) toBuffer:dst destinationOffset:0 destinationBytesPerRow:32 destinationBytesPerImage:64];
     enc_b_end(g_blit); g_blit = nil;
     mtl_sub_commit(); mtl_drain();
@@ -77,7 +80,7 @@ int main(void) {
         up_begin();
         size_t qoff; id<MTLBuffer> q = up_param_alloc(&qoff);
         uint32_t *pp = (uint32_t *)((uint8_t *)q.contents + qoff); pp[0] = 0; pp[1] = NB * 16; pp[2] = (uint32_t)BYTES; pp[3] = NB * 16; pp[4] = NB; pp[5] = NB; pp[6] = 3;
-        if (g_nup_asts == g_up_astcap) { g_up_astcap = g_up_astcap ? g_up_astcap * 2 : 16; g_up_asts = realloc(g_up_asts, g_up_astcap * sizeof *g_up_asts); }
+        if (g_nup_asts == g_up_astcap) { int cap = g_up_astcap ? g_up_astcap * 2 : 16; g_up_asts = realloc_or_die(g_up_asts, (size_t)cap * sizeof *g_up_asts, "the test upload AST records"); g_up_astcap = cap; }
         g_up_asts[g_nup_asts++] = (up_ast){stg, q, qoff, NB, NB};
         up_blit_add(stg, BYTES, NB * 16, BYTES, MTLSizeMake(NB * 4, NB * 4, 1), t, 0, 0); [g_up_texs addObject:t];
         tex_zero_fill(t, 1);

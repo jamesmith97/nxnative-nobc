@@ -47,6 +47,44 @@ class Images(unittest.TestCase):
         with self.dst.open('rb') as f:
             f.seek(offset); return f.read(size)
 
+    def test_rejects_symlinked_file_inside_romfs(self):
+        target = self.root / 'outside.bin'
+        target.write_bytes(b'outside')
+        link = self.src / 'linked.bin'
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks unavailable: {exc}')
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            image.pack(self.src, self.dst)
+        self.assertFalse(self.dst.exists())
+
+    def test_rejects_symlinked_directory_inside_romfs(self):
+        target = self.root / 'outside-dir'
+        target.mkdir()
+        (target / 'payload.bin').write_bytes(b'outside')
+        link = self.src / 'linked-dir'
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks unavailable: {exc}')
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            image.pack(self.src, self.dst)
+        self.assertFalse(self.dst.exists())
+
+    def test_rejects_symlinked_romfs_root(self):
+        target = self.root / 'real-romfs'
+        target.mkdir()
+        (target / 'payload.bin').write_bytes(b'payload')
+        linked_root = self.root / 'linked-romfs'
+        try:
+            linked_root.symlink_to(target, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f'symlinks unavailable: {exc}')
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            image.pack(linked_root, self.dst)
+        self.assertFalse(self.dst.exists())
+
     def test_empty_romfs_and_packed_files_use_the_host_validator(self):
         image.pack(self.src, self.dst)
         self.assertTrue(self.valid()); self.assertEqual(self.dst.stat().st_size, 56)

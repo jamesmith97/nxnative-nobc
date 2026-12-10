@@ -41,15 +41,19 @@ int main(void) {
         id<MTLDevice> dev = MTLCreateSystemDefaultDevice(); if (!dev) { printf("no Metal device\n"); return 1; }
         NSError *err = nil; id<MTLLibrary> lib = [dev newLibraryWithSource:@(nvn_bca_msl) options:nil error:&err];
         if (!lib) { printf("MSL compile failed: %s\n", err.localizedDescription.UTF8String); return 1; }
-        id<MTLComputePipelineState> ps = [dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"bca"] error:&err];
+        id<MTLFunction> fn = [lib newFunctionWithName:@"bca"];
+        if (!fn) { printf("MSL function bca is missing\n"); return 1; }
+        id<MTLComputePipelineState> ps = [dev newComputePipelineStateWithFunction:fn error:&err];
         if (!ps) { printf("pipeline failed: %s\n", err.localizedDescription.UTF8String); return 1; }
         id<MTLCommandQueue> q = [dev newCommandQueue];
+        if (!q) { printf("Metal command queue creation failed\n"); return 1; }
         int fails = 0, checks = 0;
         for (int kind = 1; kind <= 3; kind++) {
             const uint32_t nbx = 1000, nby = 600, n = nbx * nby, bb = kind == 1 ? 8 : 16;
             const uint32_t off_in = 48, pitch_in = nbx * bb + 16, off_out = 64, pitch_out = nbx * 16 + 32;   // pitched and offset on both sides
             size_t in_size = off_in + (size_t)pitch_in * nby + 32, out_size = off_out + (size_t)pitch_out * nby + 32;
             uint8_t *in = calloc(1, in_size), *out_ref = malloc(out_size);
+            if (!in || !out_ref) { printf("out of memory\n"); free(in); free(out_ref); return 1; }
             memset(out_ref, 0xCD, out_size);
             memset(in, 0xEE, in_size);
             long layouts[5] = {0}, swapped = 0, swap_by[5] = {0};
@@ -60,10 +64,15 @@ int main(void) {
                 layouts[r & 0xff]++; if (r & 0x100) { swapped++; swap_by[r & 0xff]++; }
             }
             id<MTLBuffer> bin = [dev newBufferWithBytes:in length:in_size options:MTLResourceStorageModeShared];
-            id<MTLBuffer> bout = [dev newBufferWithLength:out_size options:MTLResourceStorageModeShared]; memset(bout.contents, 0xCD, out_size);
+            id<MTLBuffer> bout = [dev newBufferWithLength:out_size options:MTLResourceStorageModeShared];
+            if (!bin || !bout) { printf("BC%d: Metal buffer allocation failed\\n", kind); free(in); free(out_ref); return 1; }
+            memset(bout.contents, 0xCD, out_size);
             uint32_t p[7] = {off_in, pitch_in, off_out, pitch_out, nbx, nby, (uint32_t)kind};
             uint64_t t0 = now_ns();
-            id<MTLCommandBuffer> cb = [q commandBuffer]; id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            if (!cb) { printf("BC%d: Metal command buffer allocation failed\\n", kind); free(in); free(out_ref); return 1; }
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            if (!e) { printf("BC%d: Metal compute encoder allocation failed\\n", kind); free(in); free(out_ref); return 1; }
             [e setComputePipelineState:ps]; [e setBuffer:bin offset:0 atIndex:0]; [e setBytes:p length:sizeof p atIndex:1]; [e setBuffer:bout offset:0 atIndex:2];
             [e dispatchThreads:MTLSizeMake(nbx, nby, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)]; [e endEncoding]; [cb commit]; [cb waitUntilCompleted];
             double ms = (now_ns() - t0) / 1e6;

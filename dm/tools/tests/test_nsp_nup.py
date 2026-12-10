@@ -521,6 +521,19 @@ class ImageReuse(Base):
 
 
 class Pack(Base):
+    def test_dlc_pruning_preserves_directories_named_like_generated_images(self):
+        from types import SimpleNamespace
+        aoc = self.out() / 'aoc'
+        aoc.mkdir(parents=True)
+        keep = aoc / '7.img'
+        keep.mkdir()
+        (keep / 'user-data').write_text('preserve')
+        stale = aoc / '8.img'
+        stale.write_bytes(b'old generated image')
+        pack_nup.pack_dlc(SimpleNamespace(aoc_base=None), TID, {}, aoc, say=lambda s: None)
+        self.assertEqual((keep / 'user-data').read_text(), 'preserve')
+        self.assertFalse(stale.exists())
+
     def test_display_label_is_numeric_and_belongs_to_the_package(self):
         labels = [(b'1.1.1', '1.1.1'), (b'v1.8.0', '1.8.0'), (b'2.1', '2.1'), (b'4', '4'),
                   (b'', ''), (b'1.8.0 beta', ''), (b'1.2.3.4', ''), ('١.٢.٣'.encode(), ''),
@@ -929,6 +942,24 @@ class Programs(Base):
 
     def names(self, img): return set(romfs_image.read_index(img))
 
+    def test_dlc_pruning_removes_only_stale_generated_images(self):
+        write_nup(self.path, edition())
+        n = self.open(); app, _, _, dlc = pack_nup.scan(n)
+        aoc = self.out() / 'aoc'; aoc.mkdir(parents=True)
+        (aoc / '9.img').write_bytes(b'stale image')
+        (aoc / '9.img.inputs.json').write_text('{}')
+        (aoc / '9.img.formats').write_text('0 0')
+        (aoc / 'README.txt').write_text('user note')
+        (aoc / 'user-folder').mkdir()
+        (aoc / 'user-folder/keep.txt').write_text('keep')
+        pack_nup.pack_dlc(n, app, dlc, aoc, say=lambda _: None)
+        self.assertFalse((aoc / '9.img').exists())
+        self.assertFalse((aoc / '9.img.inputs.json').exists())
+        self.assertFalse((aoc / '9.img.formats').exists())
+        self.assertTrue((aoc / '1.img').is_file())
+        self.assertEqual((aoc / 'README.txt').read_text(), 'user note')
+        self.assertEqual((aoc / 'user-folder/keep.txt').read_text(), 'keep')
+
     def test_switch_2_program_by_default_with_the_other_beside_it(self):
         write_nup(self.path, edition())
         n = self.open(); app, base, vers, dlc = pack_nup.scan(n)
@@ -1271,6 +1302,36 @@ class ExternalDlc(Base):
         self.assertEqual(nsp.stage_external_dlc(self.work, self.source), staged)
         self.assertEqual((staged / '1.img').read_bytes(), one.read_bytes())
 
+    def test_source_and_image_symlinks_are_rejected(self):
+        one = self.image('1.img', b'original')
+        outside = self.dir / 'outside.img'
+        shutil.copyfile(one, outside)
+        link = self.source / '2.img'
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest('symlinks are unavailable')
+        with self.assertRaisesRegex(nsp.BuildError, r'image must not be a symlink'):
+            nsp.stage_external_dlc(self.work, self.source)
+        self.assertFalse((self.work / 'external-dlc.partial').exists())
+        link.unlink()
+
+        moved = self.dir / 'real-source'
+        self.source.rename(moved)
+        self.source.symlink_to(moved, target_is_directory=True)
+        with self.assertRaisesRegex(nsp.BuildError, r'must be a real directory'):
+            nsp.stage_external_dlc(self.work, self.source)
+
+    def test_dangling_image_symlink_is_rejected(self):
+        link = self.source / '2.img'
+        try:
+            link.symlink_to(self.dir / 'missing.img')
+        except (OSError, NotImplementedError):
+            self.skipTest('symlinks are unavailable')
+        with self.assertRaisesRegex(nsp.BuildError, r'image must not be a symlink'):
+            nsp.stage_external_dlc(self.work, self.source)
+        self.assertFalse((self.work / 'external-dlc.partial').exists())
+
     def test_invalid_index_is_rejected(self):
         img = self.image('2001.img', b'dlc')
         with self.assertRaisesRegex(nsp.BuildError, r'indices 1 to 2000: .*2001\.img'):
@@ -1281,6 +1342,47 @@ class ExternalDlc(Base):
         for target in (self.source, self.path):
             with self.subTest(target=target), self.assertRaisesRegex(nsp.BuildError, 'requires a NUP without embedded DLC'):
                 nsp.main(nsp.parse_args([str(target), '--aoc-dir', str(self.source)]))
+
+
+class SwapIn(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.dst = self.root / 'output'
+        self.tmp = self.root / 'output.partial'
+        self.old = self.root / 'output.old.partial'
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_failed_new_output_rename_restores_previous_output(self):
+        (self.dst / 'marker').parent.mkdir()
+        (self.dst / 'marker').write_text('old')
+        (self.tmp / 'marker').parent.mkdir()
+        (self.tmp / 'marker').write_text('new')
+        rename = Path.rename
+
+        def fail_new(source, target):
+            if source == self.tmp and target == self.dst:
+                raise OSError('simulated publish failure')
+            return rename(source, target)
+
+        with mock.patch.object(Path, 'rename', autospec=True, side_effect=fail_new):
+            with self.assertRaisesRegex(OSError, 'simulated publish failure'):
+                nsp.swap_in(self.tmp, self.dst)
+        self.assertEqual((self.dst / 'marker').read_text(), 'old')
+        self.assertTrue((self.tmp / 'marker').is_file())
+        self.assertFalse(self.old.exists())
+
+    def test_recovers_interrupted_old_partial_before_publishing(self):
+        (self.old / 'marker').parent.mkdir()
+        (self.old / 'marker').write_text('old')
+        (self.tmp / 'marker').parent.mkdir()
+        (self.tmp / 'marker').write_text('new')
+        nsp.swap_in(self.tmp, self.dst)
+        self.assertEqual((self.dst / 'marker').read_text(), 'new')
+        self.assertFalse(self.old.exists())
+        self.assertFalse(self.tmp.exists())
 
 
 class Main(Base):

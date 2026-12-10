@@ -35,24 +35,36 @@ static const char *k_msl =
 
 int main(void) {
     @autoreleasepool {
-        id<MTLDevice> dev = MTLCreateSystemDefaultDevice(); NSError *err = nil;
+        id<MTLDevice> dev = MTLCreateSystemDefaultDevice(); if (!dev) { printf("no Metal device\n"); return 1; } NSError *err = nil;
         id<MTLLibrary> lib = [dev newLibraryWithSource:@(k_msl) options:nil error:&err]; if (!lib) { printf("MSL: %s\n", err.localizedDescription.UTF8String); return 1; }
-        id<MTLComputePipelineState> ps = [dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"rd"] error:&err];
+        id<MTLFunction> fn = [lib newFunctionWithName:@"rd"];
+        if (!fn) { printf("MSL function rd is missing\n"); return 1; }
+        id<MTLComputePipelineState> ps = [dev newComputePipelineStateWithFunction:fn error:&err];
+        if (!ps) { printf("pipeline creation failed: %s\n", err.localizedDescription.UTF8String); return 1; }
         id<MTLCommandQueue> q = [dev newCommandQueue];
+        if (!q) { printf("Metal command queue creation failed\n"); return 1; }
         const uint32_t nbx = 256, nby = 128, n = nbx * nby, W = nbx * 4, H = nby * 4;
         int fails = 0; const char *ln[5] = {"L0", "L1a", "L1b", "L2", "L3"};
         for (int srgb = 0; srgb < 2; srgb++) for (int kind = 1; kind <= 3; kind++) {
             uint8_t *bc = malloc((size_t)n * 16), *astc = malloc((size_t)n * 16); uint8_t *lay = malloc(n); uint8_t (*ref)[16][4] = malloc((size_t)n * 64);
+            if (!bc || !astc || !lay || !ref) { printf("out of memory\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
             for (uint32_t i = 0; i < n; i++) { gen(kind, bc + (size_t)i * 16); uint32_t r = nvn_bc2astc_block(kind, bc + (size_t)i * 16, astc + (size_t)i * 16); lay[i] = (uint8_t)(r & 0xff);
                 if (kind == 1) bcdec_bc1(bc + (size_t)i * 16, ref[i], 16); else if (kind == 2) bcdec_bc2(bc + (size_t)i * 16, ref[i], 16); else bcdec_bc3(bc + (size_t)i * 16, ref[i], 16); }
             MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:srgb ? MTLPixelFormatASTC_4x4_sRGB : MTLPixelFormatASTC_4x4_LDR width:W height:H mipmapped:NO];
             d.storageMode = MTLStorageModeShared; d.usage = MTLTextureUsageShaderRead;
             id<MTLTexture> t = [dev newTextureWithDescriptor:d];
+            if (!t) { printf("ASTC texture allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
             [t replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:astc bytesPerRow:nbx * 16];
-            id<MTLBuffer> out = [dev newBufferWithLength:(size_t)W * H * 16 options:MTLResourceStorageModeShared]; uint32_t wv = W;
-            id<MTLCommandBuffer> cb = [q commandBuffer]; id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            id<MTLBuffer> out = [dev newBufferWithLength:(size_t)W * H * 16 options:MTLResourceStorageModeShared];
+            if (!out) { printf("ASTC readback buffer allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
+            uint32_t wv = W;
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            if (!cb) { printf("Metal command buffer allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
+            id<MTLComputeCommandEncoder> e = [cb computeCommandEncoder];
+            if (!e) { printf("Metal compute encoder allocation failed\\n"); free(bc); free(astc); free(lay); free(ref); return 1; }
             [e setComputePipelineState:ps]; [e setTexture:t atIndex:0]; [e setBuffer:out offset:0 atIndex:0]; [e setBytes:&wv length:4 atIndex:1];
             [e dispatchThreads:MTLSizeMake(W, H, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)]; [e endEncoding]; [cb commit]; [cb waitUntilCompleted];
+            if (cb.error) { printf("ASTC readback GPU error: %s\\n", cb.error.localizedDescription.UTF8String); free(bc); free(astc); free(lay); free(ref); return 1; }
             const float (*px)[4] = out.contents;
             long cnt[5] = {0}, bad[5] = {0}; float worst[5] = {0}, worst_a[5] = {0}; int firstbad[5]; for (int l = 0; l < 5; l++) firstbad[l] = -1;
             for (uint32_t i = 0; i < n; i++) {

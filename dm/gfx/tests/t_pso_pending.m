@@ -87,6 +87,7 @@ static int pending_cond_wait(pthread_cond_t *cv, pthread_mutex_t *mu) {
     return self;
 }
 - (void)dealloc { pthread_cond_destroy(&_cv); pthread_mutex_destroy(&_mu); }
+- (BOOL)supportsBCTextureCompression { return NO; }
 - (id<MTLTexture>)newTextureWithDescriptor:(MTLTextureDescriptor *)descriptor {
     (void)descriptor;
     _texture_allocations++;

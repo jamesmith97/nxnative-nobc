@@ -16,7 +16,7 @@
 #   extract/v<version>/control.nacp, icon.jpg   from an extracted Control NCA (control/control.nacp, control/icon_*.dat; an Ounce 0400 program prefers control/Acd_1/), or loose adjacent files, when present
 # The title ID is the program ID in main.npdm. A repeat run keeps code modules that are the same and an image whose source tree, packer and image are unchanged (romfs_image.py --reuse).
 # Usage: pack_dump.py <dump folder> [--version N] [--work-dir DIR]   (exit 1 on error)
-import argparse, filecmp, shutil, subprocess, sys
+import argparse, filecmp, re, shutil, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dm/tools'))
 import nacp as _nacp, npdm as _npdm, romfs_image
@@ -61,9 +61,17 @@ def is_version(src):   # base/ or updates/<version>/ with its code and its RomFS
     return has_code(src) and (src / 'romfs').is_dir()
 
 
-def updates(folder):   # {version: updates/<version>/}
+def updates(folder):   # {version: updates/<version>/}; numeric folder names must be canonical, unique positive decimal versions
     u = folder / 'updates'
-    return {int(p.name): p for p in u.iterdir() if p.is_dir() and p.name.isdigit()} if u.is_dir() else {}
+    if not u.is_dir(): return {}
+    out = {}
+    for p in sorted(u.iterdir()):
+        if not p.is_dir() or not p.name.isdigit(): continue
+        version = int(p.name)
+        if version <= 0 or str(version) != p.name:
+            raise Error(f'{p}: update folder must use its canonical positive decimal version')
+        out[version] = p
+    return out
 
 
 def base_of(folder):   # the base game's folder: base/, or the folder itself when it holds the version directly; None when it has neither
@@ -75,6 +83,44 @@ def is_dump(folder):   # whether a folder has the layout above: a base game's co
     base, ups = base_of(folder), updates(folder).values()
     if base: return (base / 'romfs').is_dir() or any((p / 'romfs').is_dir() for p in ups)
     return any(is_version(p) for p in ups)
+
+
+def validate_source_tree(src):
+    """Reject symlinks in a selected base/update tree before any packer reads through them."""
+    if src.is_symlink() or not src.is_dir():
+        raise Error(f'{src}: game version source must be a real directory')
+    for name in ('exefs', 'romfs'):
+        root = src / name
+        if root.is_symlink():
+            raise Error(f'{root}: {name} must not be a symlink')
+        if not root.exists():
+            if name == 'romfs': continue  # a base or update may rely on another version's complete RomFS
+            raise Error(f'{root}: {name} must be a real directory')
+        if not root.is_dir():
+            raise Error(f'{root}: {name} must be a real directory')
+        for path in root.rglob('*'):
+            if path.is_symlink():
+                raise Error(f'{path}: game source entries must not be symlinks')
+    control = src / 'control'
+    if control.is_symlink():
+        raise Error(f'{control}: control source must not be a symlink')
+    if control.is_dir():
+        for path in control.rglob('*'):
+            if path.is_symlink():
+                raise Error(f'{path}: control source entries must not be symlinks')
+    for name in ('control.nacp', 'icon.jpg'):
+        path = src / name
+        if path.is_symlink():
+            raise Error(f'{path}: control source files must not be symlinks')
+
+
+def validate_dlc_tree(src):
+    """Reject symlinks anywhere in a DLC RomFS before the image packer traverses it."""
+    if src.is_symlink() or not src.is_dir():
+        raise Error(f'{src}: DLC RomFS must be a real directory')
+    for path in src.rglob('*'):
+        if path.is_symlink():
+            raise Error(f'{path}: DLC RomFS entries must not be symlinks')
 
 
 def identities(dump, app, vers):
@@ -92,17 +138,47 @@ def scan(dump):
     """What a dump folder holds: (title ID, {update version: its folder}, {DLC title ID: its RomFS folder}). The title ID is the base game's program ID, else the newest whole update's"""
     if not is_dump(dump): raise Error(f'{dump}: no base/exefs/main.npdm with a RomFS in base/ or updates/<version>/, nor exefs/main.npdm and romfs in the folder or in updates/<version>/')
     vers = updates(dump)
-    app = program_id((base_of(dump) or max((p for p in vers.values() if is_version(p)), key=lambda p: int(p.name))) / 'exefs/main.npdm')
+    base = base_of(dump)
+    selected = ([base] if base else []) + list(vers.values())
+    for src in selected:
+        validate_source_tree(src)
+    app = program_id((base or max((p for p in vers.values() if is_version(p)), key=lambda p: int(p.name))) / 'exefs/main.npdm')
     if app & 0x800: raise Error(f'{dump}: base program ID {app:016X} is not a base title ID')
     owner, aoc_base = identities(dump, app, vers)
     dlc = {}
-    for d in sorted(p for p in (dump / 'dlc').iterdir() if p.is_dir()) if (dump / 'dlc').is_dir() else []:
-        try: tid = int(d.name, 16)
-        except ValueError: raise Error(f'{d}: not a DLC title ID') from None
+    dlc_root = dump / 'dlc'
+    if dlc_root.is_symlink():
+        raise Error(f'{dlc_root}: DLC root must not be a symlink')
+    for d in sorted(dlc_root.iterdir()) if dlc_root.is_dir() else []:
+        if d.is_symlink():
+            raise Error(f'{d}: DLC source entries must not be symlinks')
+        if not d.is_dir():
+            continue
+        if not re.fullmatch(r'[0-9a-fA-F]{16}', d.name):
+            raise Error(f'{d}: DLC directory must be a 16-digit hexadecimal title ID')
+        tid = int(d.name, 16)
+        if tid in dlc:
+            raise Error(f'{d}: duplicate DLC title ID {tid:016X}')
         if not 0 < tid - aoc_base <= 2000:
             raise Error(f'{d}: {tid:016X} is not a DLC of {owner:016X} (its add-on content IDs start at {aoc_base:016X})')
-        roms = sorted(d.glob('*/romfs')) or ([d / 'romfs'] if (d / 'romfs').is_dir() else [])
+        nested = []
+        for child in sorted(d.iterdir()):
+            if child.is_symlink():
+                raise Error(f'{child}: DLC source entries must not be symlinks')
+            if child.is_dir():
+                child_romfs = child / 'romfs'
+                if child_romfs.is_symlink():
+                    raise Error(f'{child_romfs}: DLC RomFS must be a real directory')
+                if child_romfs.exists():
+                    if not child_romfs.is_dir():
+                        raise Error(f'{child_romfs}: DLC RomFS must be a real directory')
+                    nested.append(child_romfs)
+        direct = d / 'romfs'
+        if direct.is_symlink():
+            raise Error(f'{direct}: DLC RomFS must be a real directory')
+        roms = nested or ([direct] if direct.is_dir() else [])
         if len(roms) != 1: raise Error(f'{d}: expected one <n>/romfs folder, found {len(roms)}')
+        validate_dlc_tree(roms[0])
         dlc[tid] = roms[0]
     return app, vers, dlc
 
@@ -156,9 +232,12 @@ def pack_version(src, app, out, say=print):   # one version's folder (base/ or u
 def pack_dlc(app, dlc, aoc, say=print, *, aoc_base=None):   # {DLC title ID: its RomFS folder} → aoc/<index>.img; images of DLC no longer in the folder go
     base = (app & ~0xFFF) + 0x1000 if aoc_base is None else aoc_base
     want = {f'{tid - base}.img': roms for tid, roms in dlc.items()}
-    if aoc.is_dir():
+    if aoc.is_dir() and not aoc.is_symlink():
+        # Retire only generated DLC images and their packer sidecars; leave user files
+        # and directories in the shared AOC folder untouched.
         for f in aoc.iterdir():
-            if f.name.removesuffix('.inputs.json') not in want: f.unlink()
+            if f.is_file() and not f.is_symlink() and re.fullmatch(r'[0-9]+\.img(?:\.inputs\.json)?', f.name) and f.name.removesuffix('.inputs.json') not in want:
+                _remove_entry(f)
     for name, roms in want.items(): pack(roms, aoc / name, say)
 
 

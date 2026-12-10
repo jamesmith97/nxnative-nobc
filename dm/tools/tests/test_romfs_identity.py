@@ -47,6 +47,24 @@ class Identity(unittest.TestCase):
         self.assertTrue(line.startswith('DMROMFSID1 title=')); self.assertNotIn('\n', line)
         with self.assertRaises(ValueError): image.parse_identity('something else')
         with self.assertRaises(ValueError): image.parse_identity('DMROMFSID1 title=x')
+        valid = 'DMROMFSID1 title=T version=1 build=b size=64 index=0123456789abcdef'
+        self.assertEqual(image.parse_identity(valid + '\n')['size'], 64)
+        malformed = (
+            valid + ' size=64',                         # duplicate field
+            valid.replace('index=', 'extra=x index='), # unknown field
+            valid.replace('size=64', 'size=+64'),       # non-decimal size
+            valid.replace('size=64', 'size=0'),         # impossible image size
+            valid.replace('index=0123456789abcdef', 'index=0123456789ABCDEf'), # uppercase hex
+            valid.replace('index=0123456789abcdef', 'index=1234'), # short hash
+            valid.replace('title=T ', ''),              # missing metadata field
+            valid.replace('  ', ' '),
+            valid + '\nextra',
+            valid + '\r\n',
+            valid.replace(' ', '\t', 1),
+        )
+        for bad in malformed:
+            with self.subTest(identity=bad), self.assertRaises(ValueError):
+                image.parse_identity(bad)
 
     def test_same_image_same_identity_other_image_other_identity(self):
         a, b = image.identity(self.wanted, 'A', '1', 'x'), image.identity(self.wanted, 'B', '2', 'y')
@@ -57,6 +75,24 @@ class Identity(unittest.TestCase):
         for img in (self.wanted, self.other):
             c = subprocess.run([str(self.check), 'of', str(img)], capture_output=True, text=True, check=True).stdout.strip()
             self.assertTrue(image.same_identity(c, image.identity(img)), c)
+
+    def test_header_bytes_are_part_of_the_identity(self):
+        # Keep the image length and index unchanged while changing only the header's entry count.
+        # Both implementations must include all 32 header bytes in the FNV-1a identity.
+        import struct
+        with tempfile.TemporaryDirectory() as t:
+            changed = Path(t) / 'header-changed.img'
+            data = bytearray(self.wanted.read_bytes())
+            count = struct.unpack_from('<Q', data, 24)[0]
+            struct.pack_into('<Q', data, 24, count + 1)
+            changed.write_bytes(data)
+            python_identity = image.identity(changed)
+            c_identity = subprocess.run(
+                [str(self.check), 'of', str(changed)],
+                capture_output=True, text=True, check=True
+            ).stdout.strip()
+            self.assertTrue(image.same_identity(c_identity, python_identity), c_identity)
+            self.assertFalse(image.same_identity(image.identity(self.wanted), python_identity))
 
     def test_identity_file_is_written_and_read_back(self):
         with tempfile.TemporaryDirectory() as t:
@@ -77,13 +113,103 @@ class Identity(unittest.TestCase):
             self.assertEqual(check(ident, self.wanted)[0], OK)
             rc, msg = check(ident, self.other)
             self.assertEqual(rc, DIFFERENT)
-            for text in ('Expected: T 1.0', 'build v0', 'Found: %d bytes' % self.other.stat().st_size, 'scripts/push_romfs.sh <device UDID> org.example.game'): self.assertIn(text, msg)
-            rc, msg = check(ident, t / 'none.img'); self.assertEqual(rc, MISSING); self.assertIn('no game file image', msg)
+            for text in (
+                'ไฟล์ภาพเกมบนอุปกรณ์นี้เป็นของเกมคนละเวอร์ชัน',
+                'คาดว่าต้องใช้: T 1.0 (build v0, %d bytes' % self.wanted.stat().st_size,
+                'พบไฟล์: %d ไบต์' % self.other.stat().st_size,
+                'scripts/push_romfs.sh <device UDID> org.example.game <RomFS.img>',
+            ):
+                self.assertIn(text, msg)
+            rc, msg = check(ident, t / 'none.img')
+            self.assertEqual(rc, MISSING)
+            self.assertIn('ไม่พบไฟล์ภาพเกมบนอุปกรณ์นี้', msg)
             cut = t / 'cut.img'; cut.write_bytes(self.wanted.read_bytes()[:-5000])
             self.assertEqual(check(ident, cut)[0], UNREADABLE)
             junk = t / 'junk.id'; junk.write_text('DMROMFSID1 title=T\n'); self.assertEqual(check(junk, self.wanted)[0], BAD)
             junk.write_text('hello'); self.assertEqual(check(junk, self.wanted)[0], BAD)
+            good = image.identity(self.wanted)
+            junk.write_text(good + '\nextra\n'); self.assertEqual(check(junk, self.wanted)[0], BAD)
+            junk.write_text(good); self.assertEqual(check(junk, self.wanted)[0], BAD)
+            for malformed in (
+                good + ' size=1',
+                good.replace('index=', 'unknown=x index='),
+                good.replace('size=', 'size=+'),
+                good.replace('index=', 'index=ABC'),
+                good.replace('title=', 'title=oversized-metadata-value-that-exceeds-the-fixed-buffer-'),
+            ):
+                junk.write_text(malformed + '\n')
+                with self.subTest(identity=malformed):
+                    self.assertEqual(check(junk, self.wanted)[0], BAD)
             self.assertEqual(check(t / 'absent.id', self.wanted)[0], NONE)   # a build without an identity takes any image
+
+
+    def test_romfs_source_rejects_symlinks(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / 'root'; root.mkdir()
+            outside = Path(t) / 'outside'; outside.write_text('not part of RomFS')
+            (root / 'file-link').symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                image.entries(root)
+            (root / 'file-link').unlink()
+            (root / 'dir-link').symlink_to(Path(t), target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                image.entries(root)
+            root_link = Path(t) / 'root-link'
+            root_link.symlink_to(root, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'symlink'):
+                image.entries(root_link)
+
+    def test_failed_romfs_write_preserves_previous_image_and_cleans_part_files(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / 'root'; root.mkdir()
+            (root / 'file').write_bytes(b'original')
+            dst = Path(t) / 'romfs.img'
+            image.pack(root, dst)
+            before = dst.read_bytes()
+            (root / 'file').write_bytes(b'changed')
+            with mock.patch.object(image, 'copy_file', side_effect=OSError('simulated write failure')):
+                with self.assertRaisesRegex(OSError, 'simulated write failure'):
+                    image.pack(root, dst)
+            self.assertEqual(dst.read_bytes(), before)
+            self.assertFalse(Path(str(dst) + '.part').exists())
+            self.assertFalse(Path(str(dst) + '.inputs.json.part').exists())
+            self.assertTrue(Path(str(dst) + '.inputs.json').is_file())
+
+
+    def test_romfs_source_rejects_fifo_special_files(self):
+        import os
+        if not hasattr(os, 'mkfifo'):
+            self.skipTest('FIFO creation is unavailable on this platform')
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / 'root'
+            root.mkdir()
+            fifo = root / 'stream.fifo'
+            try:
+                os.mkfifo(fifo)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f'FIFO creation is unavailable: {exc}')
+            with self.assertRaisesRegex(ValueError, 'non-regular file'):
+                image.entries(root)
+            dst = Path(t) / 'romfs.img'
+            with self.assertRaisesRegex(ValueError, 'non-regular file'):
+                image.pack(root, dst)
+            self.assertFalse(dst.exists())
+
+
+    def test_copy_file_rejects_fifo_without_blocking(self):
+        import io
+        import os
+        if not hasattr(os, 'mkfifo'):
+            self.skipTest('FIFO creation is unavailable on this platform')
+        with tempfile.TemporaryDirectory() as t:
+            fifo = Path(t) / 'stream.fifo'
+            try:
+                os.mkfifo(fifo)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f'FIFO creation is unavailable: {exc}')
+            with self.assertRaisesRegex(ValueError, 'not a regular file'):
+                image.copy_file(fifo, io.BytesIO())
 
 
 if __name__ == '__main__':

@@ -1789,9 +1789,18 @@ def stage_external_dlc(work, source):
     def snapshot(paths):
         return [(p.name, romfs_image.file_identity(p)) for p in paths]
 
+    def source_images():
+        candidates = [p for p in source.iterdir() if p.suffix.lower() == '.img' and not p.name.startswith('._')]
+        for image in candidates:
+            if image.is_symlink():
+                raise BuildError(f'--aoc-dir image must not be a symlink: {image}')
+        return sorted(p for p in candidates if p.is_file())
+
     PROG.stage('stage external DLC', step='checking inputs')
     try:
-        images = files_with_suffix(source, '.img')
+        if source.is_symlink() or not source.is_dir():
+            raise BuildError(f'--aoc-dir must be a real directory: {source}')
+        images = source_images()
         inputs = snapshot(images)
         if out.is_dir() and reused(dst / 'inputs.key', fingerprint(source, inputs, snapshot(sorted(out.iterdir())))) is not None:
             PROG.end(f'{len(images)} DLC, reused (inputs unchanged)')
@@ -1811,7 +1820,7 @@ def stage_external_dlc(work, source):
                 shutil.copyfile(image, target)
                 try: rfs.Image(target)
                 except ValueError as e: raise BuildError(f'invalid RomFS image (--aoc-dir): {image}') from e
-            if inputs != snapshot(files_with_suffix(source, '.img')):
+            if inputs != snapshot(source_images()):
                 raise BuildError(f'DLC images changed while copying; rebuild when --aoc-dir is stable: {source}')
             (tmp / 'inputs.key').write_text(fingerprint(source, inputs, snapshot(sorted(staged.iterdir()))) + '\n')
             swap_in(tmp, dst)
@@ -1863,7 +1872,11 @@ def extract_aoc(nx, keys, repo, work, app, fam, logs):
         if tid not in best or k > best[tid][0]: best[tid] = (k, p)
     PROG.stage('extract DLC')
     kf = work / 'aoc.key'
-    key = extraction_key(repo, 'dlc', [p for _, (_, p) in sorted(best.items())], sorted(best))
+    packages = [p for _, (_, p) in sorted(best.items())]
+    # DLC packages have no registered build row to pin their contents. Hash their bytes as well as their metadata:
+    # equal names, sizes and mtimes must not let a different DLC package reuse an older extraction. This is one
+    # sequential read of the selected DLC inputs per build; extraction itself reads them again only on a cache miss.
+    key = extraction_key(repo, 'dlc', packages, sorted(best), ('package-content-sha256', fingerprint(('files', packages))))
     base = app & ~0xFFF   # a program (--program N, or one a launcher's build packs) is app + N: its DLC are numbered from the application, as the game asks for them
     if base != app: key = fingerprint(key, 'indices from the application')   # a program's aoc/ numbered from its own title ID before is made again
     if dst.is_dir() and (note := reused(kf, fingerprint(key, ('stat', dst)))) is not None:
@@ -4068,7 +4081,7 @@ def _main(args, cleanup):
     env.setdefault('J', str(os.cpu_count() or 8))   # shader_split.py's and dmsh_build.py's workers (their default is 8)
     py = sys.executable
     env['DM_PYTHON'] = py
-    exefs_spec = resolve_exefs_patches(getattr(args, 'exefs_patches', None), EXEFS_PATCHES, env.get('DM_EXEFS_PATCHES'))
+    exefs_spec = resolve_exefs_patches(getattr(args, 'exefs_patches', None), EXEFS_PATCHES, env.get('DM_EXEFS_PATCHES') or '')
     if exefs_spec:
         env['DM_EXEFS_PATCHES'] = exefs_spec
         say(f'ExeFS code patches: {exefs_spec}')

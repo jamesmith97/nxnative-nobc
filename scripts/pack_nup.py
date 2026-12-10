@@ -556,9 +556,13 @@ def pack_version(n, k, base, app, out, say=print, step=lambda s: None, *, note=N
 def pack_dlc(n, app, dlc, aoc, say=print):   # {DLC title ID: package} → aoc/<index>.img (index = title ID − the add-on content base ID scan found); images of DLC no longer in the container go
     first = n.aoc_base if n.aoc_base is not None else app + 0x1000
     want = {f'{tid - first}.img': k for tid, k in dlc.items()}
-    if aoc.is_dir():
+    if aoc.is_dir() and not aoc.is_symlink():
+        # Only prune files this packer owns. An AOC folder can also contain user notes or
+        # unrelated files; directories and unknown names are not stale DLC images.
         for f in aoc.iterdir():
-            if f.name.removesuffix('.inputs.json') not in want: f.unlink()
+            match = re.fullmatch(r'([0-9]+)\.img(?:\.(?:inputs\.json|formats))?', f.name)
+            if f.is_file() and not f.is_symlink() and match and f.name.split('.img', 1)[0] + '.img' not in want:
+                _remove_entry(f)
     for name, k in want.items(): pack(n, k.romfs, aoc / name, say)
 
 

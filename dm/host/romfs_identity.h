@@ -58,27 +58,48 @@ static void romfs_id_field(char *dst, size_t cap, const char *v, size_t n) {
 // Parses the identity line in text (NUL-terminated). 1 when it has the magic, a size and an index.
 static int romfs_id_parse(const char *text, romfs_id *out) {
     memset(out, 0, sizeof *out);
-    if (strncmp(text, "DMROMFSID1", 10) || (text[10] != ' ' && text[10] != '\n' && text[10])) return 0;
-    int have = 0; const char *p = text + 10;
+    if (strncmp(text, "DMROMFSID1 ", 11)) return 0;
+    const char *nl = strchr(text, '\n');
+    if (!nl || nl[1] || memchr(text, '\r', (size_t)(nl - text))) return 0;
+    unsigned have = 0; const char *p = text + 11;
     while (*p && *p != '\n') {
-        while (*p == ' ') p++;
         const char *e = p; while (*e && *e != ' ' && *e != '\n') e++;
         const char *eq = memchr(p, '=', (size_t)(e - p));
-        if (eq) {
-            size_t kn = (size_t)(eq - p), vn = (size_t)(e - eq - 1); const char *v = eq + 1; char num[24];
-            if (kn == 5 && !strncmp(p, "title", 5)) romfs_id_field(out->title, sizeof out->title, v, vn);
-            else if (kn == 7 && !strncmp(p, "version", 7)) romfs_id_field(out->version, sizeof out->version, v, vn);
-            else if (kn == 5 && !strncmp(p, "build", 5)) romfs_id_field(out->build, sizeof out->build, v, vn);
-            else if ((kn == 4 && !strncmp(p, "size", 4)) || (kn == 5 && !strncmp(p, "index", 5))) {
-                romfs_id_field(num, sizeof num, v, vn); char *end; int hex = kn == 5; errno = 0;
-                unsigned long long x = strtoull(num, &end, hex ? 16 : 10);
-                if (!vn || *end || errno) return 0;
-                if (hex) { out->index = x; have |= 2; } else { out->size = x; have |= 1; }
-            }
-        }
+        if (!eq || eq == p || eq + 1 == e) return 0;
+        size_t kn = (size_t)(eq - p), vn = (size_t)(e - eq - 1);
+        const char *v = eq + 1; unsigned bit = 0;
+        if (kn == 5 && !memcmp(p, "title", 5)) {
+            bit = 1u; if (vn >= sizeof out->title) return 0;
+            romfs_id_field(out->title, sizeof out->title, v, vn);
+        } else if (kn == 7 && !memcmp(p, "version", 7)) {
+            bit = 2u; if (vn >= sizeof out->version) return 0;
+            romfs_id_field(out->version, sizeof out->version, v, vn);
+        } else if (kn == 5 && !memcmp(p, "build", 5)) {
+            bit = 4u; if (vn >= sizeof out->build) return 0;
+            romfs_id_field(out->build, sizeof out->build, v, vn);
+        } else if (kn == 4 && !memcmp(p, "size", 4)) {
+            bit = 8u;
+            if (vn >= 24) return 0;
+            for (size_t i = 0; i < vn; i++) if (v[i] < '0' || v[i] > '9') return 0;
+            char num[24]; romfs_id_field(num, sizeof num, v, vn);
+            char *last; errno = 0; unsigned long long x = strtoull(num, &last, 10);
+            if (errno || *last || !x) return 0;
+            out->size = (uint64_t)x;
+        } else if (kn == 5 && !memcmp(p, "index", 5)) {
+            bit = 16u; if (vn != 16) return 0;
+            for (size_t i = 0; i < vn; i++) if (!((v[i] >= '0' && v[i] <= '9') || (v[i] >= 'a' && v[i] <= 'f'))) return 0;
+            char num[24]; romfs_id_field(num, sizeof num, v, vn);
+            char *last; errno = 0; unsigned long long x = strtoull(num, &last, 16);
+            if (errno || *last) return 0;
+            out->index = (uint64_t)x;
+        } else return 0;
+        if (have & bit) return 0;
+        have |= bit;
         p = e;
+        if (*p == ' ') { p++; if (!*p || *p == ' ' || *p == '\n') return 0; }
+        else if (*p && *p != '\n') return 0;
     }
-    return have == 3;
+    return have == 31u;
 }
 static int romfs_id_same(const romfs_id *a, const romfs_id *b) { return a->size == b->size && a->index == b->index; }
 __attribute__((unused)) static void romfs_id_text(const romfs_id *x, char *buf, size_t cap) {   // the line romfs_id_parse reads (without the newline)
@@ -89,18 +110,21 @@ static int romfs_id_check(const char *expected_path, const char *image_path, rom
     char text[512]; memset(want, 0, sizeof *want); memset(got, 0, sizeof *got);
     FILE *f = fopen(expected_path, "r");
     if (!f) return errno == ENOENT ? ROMFS_ID_NONE : ROMFS_ID_BAD;
-    size_t n = fread(text, 1, sizeof text - 1, f); fclose(f); text[n] = 0;
-    if (!romfs_id_parse(text, want)) return ROMFS_ID_BAD;
+    size_t n = fread(text, 1, sizeof text - 1, f); int read_error = ferror(f); int extra = !feof(f); fclose(f); text[n] = 0;
+    // The packaged identity is exactly one newline-terminated ASCII record. Reject embedded NULs and trailing records as well as truncated oversized files.
+    if (read_error || extra || !n || memchr(text, 0, n) || text[n - 1] != '\n' || !romfs_id_parse(text, want)) return ROMFS_ID_BAD;
     if (!romfs_id_of_image(image_path, got)) return errno == ENOENT ? ROMFS_ID_MISSING : ROMFS_ID_UNREADABLE;
     return romfs_id_same(want, got) ? ROMFS_ID_OK : ROMFS_ID_DIFFERENT;
 }
 // The player-facing text for a verdict other than OK / NONE. bundle_id names the app in the command that puts the right image on the phone.
 __attribute__((unused)) static void romfs_id_message(int rc, const romfs_id *want, const romfs_id *got, const char *bundle_id, char *buf, size_t cap) {
     char w[160]; snprintf(w, sizeof w, "%s %s (build %s, %" PRIu64 " bytes, index %016" PRIx64 ")", want->title, want->version, want->build, want->size, want->index);
-    const char *what = rc == ROMFS_ID_MISSING ? "There is no game file image on this device." : rc == ROMFS_ID_UNREADABLE ? "The game file image on this device is incomplete or invalid."
-                     : rc == ROMFS_ID_DIFFERENT ? "The game file image on this device is for another version." : "This app's game file identity (romfs.id) cannot be read; install the app again.";
-    int n = snprintf(buf, cap, "%s Expected: %s.", what, w);
-    if (rc == ROMFS_ID_DIFFERENT && n > 0 && (size_t)n < cap) n += snprintf(buf + n, cap - (size_t)n, " Found: %" PRIu64 " bytes, index %016" PRIx64 ".", got->size, got->index);
+    const char *what = rc == ROMFS_ID_MISSING ? "ไม่พบไฟล์ภาพเกมบนอุปกรณ์นี้"
+                     : rc == ROMFS_ID_UNREADABLE ? "ไฟล์ภาพเกมบนอุปกรณ์นี้ไม่สมบูรณ์หรือไม่ถูกต้อง"
+                     : rc == ROMFS_ID_DIFFERENT ? "ไฟล์ภาพเกมบนอุปกรณ์นี้เป็นของเกมคนละเวอร์ชัน"
+                     : "ไม่สามารถอ่านข้อมูลระบุตัวตนไฟล์เกมของแอปนี้ (romfs.id) ได้ โปรดติดตั้งแอปอีกครั้ง";
+    int n = snprintf(buf, cap, "%s คาดว่าต้องใช้: %s.", what, w);
+    if (rc == ROMFS_ID_DIFFERENT && n > 0 && (size_t)n < cap) n += snprintf(buf + n, cap - (size_t)n, " พบไฟล์: %" PRIu64 " ไบต์, index %016" PRIx64 ".", got->size, got->index);
     if (rc != ROMFS_ID_BAD && n > 0 && (size_t)n < cap)
-        snprintf(buf + n, cap - (size_t)n, " On the Mac run: scripts/push_romfs.sh <device UDID> %s <RomFS.img> (build_ipa_from_nsp.py prints the whole command).", bundle_id);
+        snprintf(buf + n, cap - (size_t)n, " บน Mac ให้รัน: scripts/push_romfs.sh <device UDID> %s <RomFS.img> (build_ipa_from_nsp.py จะแสดงคำสั่งทั้งหมด).", bundle_id);
 }

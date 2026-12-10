@@ -76,6 +76,17 @@ class Scan(Base):
         d = self.dump.parent / 'alone'; version(d / 'base')
         self.assertEqual(pack_dump.scan(d), (TID, {}, {}))
 
+    def test_update_folder_version_must_be_canonical_positive_decimal(self):
+        alias = self.dump / 'updates' / f'0{VER}'
+        version(alias, main=b'alias code')
+        with self.assertRaisesRegex(pack_dump.Error, 'canonical positive decimal version'):
+            pack_dump.scan(self.dump)
+        shutil.rmtree(alias)
+        zero = self.dump / 'updates' / '0'
+        version(zero, main=b'zero code')
+        with self.assertRaisesRegex(pack_dump.Error, 'canonical positive decimal version'):
+            pack_dump.scan(self.dump)
+
     def test_update_romfs_alone(self):   # the update's RomFS is whole, so a dump may leave the base's out; only packing the base itself then fails
         d = self.dump.parent / 'slim'; version(d / 'base'); version(d / f'updates/{VER}', main=b'new code', marker='new')
         shutil.rmtree(d / 'base/romfs')
@@ -114,6 +125,124 @@ class Scan(Base):
         with self.assertRaisesRegex(pack_dump.Error, 'not a base title ID'): pack_dump.scan(d)
         with self.assertRaisesRegex(pack_dump.Error, 'no base/exefs'): pack_dump.scan(self.dump.parent)
 
+    def test_dlc_directory_requires_exact_title_id_and_unique_numeric_identity(self):
+        root = self.dump / 'dlc'
+        valid = root / '040074a01bf13001'
+        valid.rename(root / 'not-a-title-id')
+        with self.assertRaisesRegex(pack_dump.Error, '16-digit hexadecimal'):
+            pack_dump.scan(self.dump)
+        (root / 'not-a-title-id').rename(valid)
+        # Different spellings must not alias the same numeric title ID.
+        alias = root / '40074A01BF13001'
+        alias.mkdir()
+        with self.assertRaisesRegex(pack_dump.Error, '16-digit hexadecimal'):
+            pack_dump.scan(self.dump)
+        alias.rmdir()
+        alias = root / '040074A01BF13001'
+        alias.mkdir()
+        with self.assertRaisesRegex(pack_dump.Error, 'duplicate DLC title ID'):
+            pack_dump.scan(self.dump)
+
+    def test_dlc_source_paths_reject_symlinks(self):
+        root = self.dump / 'dlc'
+        valid = root / '040074a01bf13001'
+        external = self.dump.parent / 'external-dlc'
+        (external / '0' / 'romfs').mkdir(parents=True)
+        try:
+            saved = root / '040074a01bf13002'
+            saved.symlink_to(external, target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC directory must not be a symlink'):
+                pack_dump.scan(self.dump)
+            saved.unlink()
+            romfs = valid / '0' / 'romfs'
+            original = romfs.parent / 'romfs-original'
+            romfs.rename(original)
+            romfs.symlink_to(external / '0' / 'romfs', target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS must be a real directory'):
+                pack_dump.scan(self.dump)
+            romfs.unlink()
+            original.rename(romfs)
+        finally:
+            shutil.rmtree(external, ignore_errors=True)
+
+    def test_dlc_romfs_rejects_nested_file_and_directory_symlinks(self):
+        root = self.dump / 'dlc/040074a01bf13001/0/romfs'
+        outside = self.dump.parent / 'outside-dlc'
+        outside.mkdir()
+        (outside / 'secret.bin').write_bytes(b'external')
+        (outside / 'nested').mkdir()
+        try:
+            file_link = root / 'external-file'
+            file_link.symlink_to(outside / 'secret.bin')
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+            file_link.unlink()
+
+            dir_link = root / 'external-dir'
+            dir_link.symlink_to(outside / 'nested', target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+            dir_link.unlink()
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
+
+    def test_base_and_update_source_paths_reject_symlinks(self):
+        outside = self.dump.parent / 'outside-version'
+        version(outside)
+        base = self.dump / 'base'
+        saved = self.dump / 'base-original'
+        base.rename(saved)
+        try:
+            base.symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'game version source must be a real directory'):
+                pack_dump.scan(self.dump)
+            base.unlink()
+        finally:
+            saved.rename(base)
+
+        for component in ('exefs', 'romfs'):
+            real = base / component
+            moved = base / f'{component}-original'
+            real.rename(moved)
+            try:
+                real.symlink_to(outside / component, target_is_directory=True)
+                with self.assertRaisesRegex(pack_dump.Error, f'{component} must not be a symlink'):
+                    pack_dump.scan(self.dump)
+            finally:
+                real.unlink(missing_ok=True)
+                moved.rename(real)
+
+        target = outside / 'romfs' / 'external.bin'
+        target.write_bytes(b'external')
+        link = base / 'romfs' / 'external-link'
+        try:
+            link.symlink_to(target)
+            with self.assertRaisesRegex(pack_dump.Error, 'game source entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+        finally:
+            link.unlink(missing_ok=True)
+            shutil.rmtree(outside, ignore_errors=True)
+
+    def test_dlc_source_rejects_file_and_dangling_symlinks(self):
+        root = self.dump / 'dlc'
+        valid = root / '040074a01bf13001'
+        link = root / 'linked-file'
+        nested = valid / '0' / 'romfs'
+        try:
+            link.symlink_to(self.dump / 'missing-file')
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC source entries must not be symlinks'):
+                pack_dump.scan(self.dump)
+            link.unlink()
+
+            (nested / 'dlcfile').unlink()
+            nested.rmdir()
+            nested.symlink_to(self.dump / 'missing-romfs', target_is_directory=True)
+            with self.assertRaisesRegex(pack_dump.Error, 'DLC RomFS must be a real directory'):
+                pack_dump.scan(self.dump)
+        finally:
+            link.unlink(missing_ok=True)
+            nested.unlink(missing_ok=True)
+
     def test_npdm_bounds_and_header_aci0_text(self):
         p = self.dump / 'test.npdm'
         with self.assertRaises(FileNotFoundError): pack_dump.program_id(p)
@@ -146,6 +275,18 @@ class Scan(Base):
 
 class Pack(Base):
     def out(self): return self.dump / 'out'
+
+    def test_dlc_pruning_preserves_directories_named_like_generated_images(self):
+        aoc = self.dump / 'aoc'
+        aoc.mkdir()
+        keep = aoc / '7.img'
+        keep.mkdir()
+        (keep / 'user-data').write_text('preserve')
+        stale = aoc / '8.img'
+        stale.write_bytes(b'old generated image')
+        pack_dump.pack_dlc(TID, {}, aoc, say=lambda s: None)
+        self.assertEqual((keep / 'user-data').read_text(), 'preserve')
+        self.assertFalse(stale.exists())
 
     def test_update_packed_on_its_own(self):
         pack_dump.pack_version(self.dump / f'updates/{VER}', TID, self.out(), say=lambda s: None)
@@ -312,9 +453,13 @@ class Pack(Base):
     def test_dlc_images_follow_the_folder(self):
         aoc = self.out() / 'aoc'
         aoc.mkdir(parents=True); (aoc / '7.img').write_bytes(b'gone'); (aoc / '7.img.inputs.json').write_text('{}')
+        (aoc / 'README.txt').write_text('user note')
+        (aoc / 'user-folder').mkdir(); (aoc / 'user-folder/keep.txt').write_text('keep')
         _, _, dlc = pack_dump.scan(self.dump)
         pack_dump.pack_dlc(TID, dlc, aoc, say=lambda s: None)
-        self.assertEqual(sorted(p.name for p in aoc.iterdir()), ['1.img', '1.img.inputs.json'])
+        self.assertEqual(sorted(p.name for p in aoc.iterdir()), ['1.img', '1.img.inputs.json', 'README.txt', 'user-folder'])
+        self.assertEqual((aoc / 'README.txt').read_text(), 'user note')
+        self.assertEqual((aoc / 'user-folder/keep.txt').read_text(), 'keep')
         self.assertIn('dlcfile', romfs_image.read_index(aoc / '1.img'))
 
     def test_cli_and_packer_preserve_edition_program_id_and_aoc_base(self):
@@ -386,6 +531,50 @@ class Pack(Base):
         self.assertIn('is not a DLC of', r.stderr)
         with self.assertRaisesRegex(nsp.BuildError, 'is not a DLC of'):
             nsp.scan_dump(bad)
+
+
+
+class DlcExtractionCache(unittest.TestCase):
+    def test_same_size_and_mtime_but_different_dlc_bytes_are_not_reused(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            package = root / 'same-name.nsp'
+            package.write_bytes(b'AAAA')
+            fixed_ns = 1_700_000_000_000_000_000
+            os.utime(package, ns=(fixed_ns, fixed_ns))
+            work = root / 'work'
+            work.mkdir()
+            app = TID
+            tid = app + 0x1001
+            fam = {'extracted': False, 'dlc': [(tid, 0, package)], 'nup': False, 'dump': False}
+            calls = []
+
+            def fake_run(argv, log, **kwargs):
+                calls.append(tuple(argv))
+                out = Path(argv[4])
+                out.parent.mkdir(parents=True, exist_ok=True)
+                source = root / f'generated-{len(calls)}'
+                source.mkdir()
+                (source / 'marker').write_text(str(len(calls)))
+                romfs_image.pack(source, out)
+
+            with mock.patch.object(nsp, 'run', side_effect=fake_run), mock.patch.object(nsp, 'PROG'):
+                first = nsp.extract_aoc('nx', 'keys', REPO, work, app, fam, work)
+                self.assertEqual(first, work / 'aoc')
+                self.assertEqual(len(calls), 1)
+                self.assertIn('marker', romfs_image.read_index(first / '1.img'))
+                first_image = (first / '1.img').read_bytes()
+
+                # Deliberately preserve every metadata field the previous DLC key used.
+                package.write_bytes(b'BBBB')
+                os.utime(package, ns=(fixed_ns, fixed_ns))
+                self.assertEqual(package.stat().st_size, 4)
+                self.assertEqual(package.stat().st_mtime_ns, fixed_ns)
+
+                second = nsp.extract_aoc('nx', 'keys', REPO, work, app, fam, work)
+                self.assertEqual(second, work / 'aoc')
+                self.assertEqual(len(calls), 2)
+                self.assertNotEqual((second / '1.img').read_bytes(), first_image)
 
 
 class Stop(Exception): pass

@@ -14,16 +14,13 @@
 # Names are the guest names: a host name chosen on a case collision (.dm-case-N) is replaced by the one in its xattr, as hle_fs.c's guest_name does.
 # Usage: romfs_image.py [--reuse] <RomFS folder> <out image>   (written to <out>.part, renamed at the end)
 # --reuse checks the source tree's names and file metadata, the packer's version and the image's identity before keeping a previous image.
-import argparse, hashlib, json, os, struct, subprocess
+import argparse, hashlib, json, os, stat, struct, subprocess
 from pathlib import Path
 
 MAGIC = b'DMROMFS1'
 HEAD = struct.Struct('<8sQQQ')
 ENT = struct.Struct('<QQIHBB')
 GUEST_NAME = 'org.d2rmobile.guest-name'
-# Files a dump tool leaves in every folder of the game's tree, which are not game files: an FTP dump keeps the server's listing as .listing (as the NUP spec's §6.3 says a producer
-# may). Packed, a game that lists a folder sees one more entry: Nintendo Switch Sports Resort cuts each name at its first '.', loaded "Parameter/<folder>/" with an empty name, got
-# no resource and crashed at main+0x9d7c60. A folder's artifacts are left out of the image (and out of a NUP's, pack_nup.py), as they are of the survey's file list
 ARTIFACTS = {b'.listing'}
 
 
@@ -33,20 +30,37 @@ def guest(parent, name):
     return r.stdout.rstrip('\n') if r.returncode == 0 else name
 
 
+def _checked_kind(path):
+    """Return a source entry's kind without following symlinks."""
+    mode = os.lstat(path).st_mode
+    if stat.S_ISLNK(mode):
+        raise ValueError(f'RomFS source contains a symlink: {path}')
+    if stat.S_ISDIR(mode): return True
+    if stat.S_ISREG(mode): return False
+    raise ValueError(f'RomFS source contains a non-regular file: {path}')
+
+
 def children(path):
+    if not stat.S_ISDIR(os.lstat(path).st_mode):
+        raise ValueError(f'RomFS source directory changed or is not a directory: {path}')
     out = []
     with os.scandir(path) as it:
         for e in it:
-            name, isdir = guest(path, e.name).encode(), e.is_dir(follow_symlinks=True)
+            if e.is_symlink():
+                raise ValueError(f'RomFS source contains a symlink: {e.path}')
+            isdir = _checked_kind(e.path)
+            name = guest(path, e.name).encode()
             if isdir or name not in ARTIFACTS: out.append((name, e.path, isdir))
     out.sort()
     return out
 
 
 def entries(src):
-    ents = [[b'', src, True, 0, 0]]   # name, host path, is dir, a, b
+    if not _checked_kind(src):
+        raise ValueError(f'RomFS source is not a directory: {src}')
+    ents = [[b'', src, True, 0, 0]]
     i = 0
-    while i < len(ents):   # breadth-first: each directory's children land as one consecutive run
+    while i < len(ents):
         name, path, isdir, _, _ = ents[i]
         if isdir:
             kids = children(path)
@@ -56,8 +70,13 @@ def entries(src):
     return ents
 
 
-def file_identity(path):   # not st_dev: macOS numbers a volume when it mounts it, so a reboot moved the Data volume from 16777234 to 16777232 and a 24 GB image was packed again, 8 minutes over SMB
-    s = os.stat(path)
+def file_identity(path):
+    # lstat is intentional: following a symlink would let cache identity escape the source tree.
+    s = os.lstat(path)
+    if stat.S_ISLNK(s.st_mode):
+        raise ValueError(f'RomFS source contains a symlink: {path}')
+    if not (stat.S_ISDIR(s.st_mode) or stat.S_ISREG(s.st_mode)):
+        raise ValueError(f'RomFS source contains a non-regular file: {path}')
     return [s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns]
 
 
@@ -70,14 +89,13 @@ def source_digest(src, ents):
     return h.hexdigest()
 
 
-def reusable(dst, digest):   # whether dst is the image the stamp beside it says was made from inputs with this digest
+def reusable(dst, digest):
     try: return json.loads(Path(dst + '.inputs.json').read_text()) == {'source': digest, 'image': file_identity(dst)}
     except (OSError, ValueError): return False
 
 
 def layout(ents, end):
-    """The header and the index (entries, then the name pool) of an image of ents whose files' a and b are filled in, the file data ending at end.
-    write() writes these bytes and a check of an existing image compares them, so the two cannot disagree on the format."""
+    """The header and the index (entries, then the name pool) of an image of ents whose files' a and b are filled in."""
     pool, idx = bytearray(), bytearray()
     for name, _, isdir, a, b in ents:
         idx += ENT.pack(a, b, len(pool), len(name), 0 if isdir else 1, 0); pool += name
@@ -86,7 +104,6 @@ def layout(ents, end):
 
 
 def write(ents, dst, copy):
-    """ents (entries(): [name, source, is dir, a, b], breadth-first) → dst + '.part'; copy(source, out) writes one file's bytes to out and returns how many. Fills in each file's a and b"""
     part = dst + '.part'
     with open(part, 'wb') as out:
         out.write(b'\0' * HEAD.size)
@@ -100,20 +117,25 @@ def write(ents, dst, copy):
     return part
 
 
-def stamp(dst, digest, image):   # the stamp reusable() checks: dst, with identity image, is the image of inputs with this digest
+def stamp(dst, digest, image):
     Path(dst + '.inputs.json.part').write_text(json.dumps({'source': digest, 'image': image}))
     os.replace(dst + '.inputs.json.part', dst + '.inputs.json')
 
 
-def publish(part, dst, digest):   # the written image in place, with its stamp
+def publish(part, dst, digest):
     os.replace(part, dst)
     stamp(dst, digest, file_identity(dst))
 
 
 def copy_file(path, out):
-    n = 0
-    with open(path, 'rb') as f:
-        while b := f.read(8 << 20): out.write(b); n += len(b)
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, 'rb') as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise ValueError(f'RomFS source is not a regular file: {path}')
+        n = 0
+        while b := f.read(8 << 20):
+            out.write(b); n += len(b)
     return n
 
 
@@ -124,7 +146,6 @@ def replace_file(image, key, data):
         raise ValueError('RomFS replacement needs an intact file')
     index = bytearray(image.index)
     end = image.stat.st_size - len(index)
-    # Relocate the entry so the header/index identity also differs from the stock image.
     ENT.pack_into(index, key * ENT.size, end, len(data), name, length, kind, flags)
     with open(image.path, 'r+b') as out:
         out.seek(end); out.write(data); out.write(index)
@@ -139,18 +160,18 @@ def pack(src, dst, reuse=False):
     part = dst + '.part'
     try:
         write(ents, dst, copy_file)
-        # A changing source must not publish a mixed image or a reuse stamp for stale data.
         if source_digest(src, entries(src)) != digest:
             raise RuntimeError('RomFS changed while packing; run the packer again when its files are stable')
         publish(part, dst, digest)
     except BaseException:
-        try: Path(part).unlink(missing_ok=True)
-        except OSError: pass
+        for stale in (part, dst + '.inputs.json.part'):
+            try: Path(stale).unlink(missing_ok=True)
+            except OSError: pass
         raise
     return len(ents)
 
 
-def read_index(img):   # for tests and checks: {guest path: (is dir, offset, size)}
+def read_index(img):
     with open(img, 'rb') as f:
         magic, ioff, isz, n = HEAD.unpack(f.read(HEAD.size))
         assert magic == MAGIC
@@ -168,19 +189,16 @@ def read_index(img):   # for tests and checks: {guest path: (is dir, offset, siz
     return out
 
 
-# File names that promise a format, and the first bytes that format starts with. A file whose name promises one and whose bytes start with none of its heads is damaged:
-# a NUP or a dump folder carries no NCA hashes, so this is the check its extraction has. A zstd stream starts with a frame (28 b5 2f fd) or a skippable frame (5? 2a 4d 18).
-# Found on a NUP of Ocarina of Time whose three .zs textures began with 12,288 zero bytes: the game asked for one again on every pass of its background loader (PR #1530).
-FORMAT_HEADS = {'.zs': ((b'\x28\xb5\x2f\xfd', b'\xff\xff\xff\xff'), (b'\x50\x2a\x4d\x18', b'\xf0\xff\xff\xff'))}   # suffix: ((bytes, mask), ...)
+FORMAT_HEADS = {'.zs': ((b'\x28\xb5\x2f\xfd', b'\xff\xff\xff\xff'), (b'\x50\x2a\x4d\x18', b'\xf0\xff\xff\xff'))}
 
 
-def format_mismatches(img, progress=None):   # [(guest path, size, first 4 bytes)] of the image's files whose bytes do not start as their name promises (FORMAT_HEADS); empty files are left out. progress(done, total): every 4,096 files
+def format_mismatches(img, progress=None):
     files = sorted((off, size, p) for p, (d, off, size) in read_index(img).items() if not d and size and os.path.splitext(p)[1].lower() in FORMAT_HEADS)
     bad = []
     with open(img, 'rb') as f:
-        for k, (off, size, p) in enumerate(files):   # in image order: one pass forward over the disk
+        for k, (off, size, p) in enumerate(files):
             if progress and not k % 4096: progress(k, len(files))
-            f.seek(off); head = f.read(min(size, 4))   # not into the next file's bytes
+            f.seek(off); head = f.read(min(size, 4))
             if not any(len(head) == 4 and all(h & m == w & m for h, w, m in zip(head, want, mask)) for want, mask in FORMAT_HEADS[os.path.splitext(p)[1].lower()]):
                 bad.append((p, size, head))
     return bad
@@ -190,25 +208,23 @@ ID_MAGIC = 'DMROMFSID1'
 _FNV_OFFSET, _FNV_PRIME, _MASK = 0xcbf29ce484222325, 0x100000001b3, (1 << 64) - 1
 
 
-def _clean(text):   # one token of the identity line: no spaces, no newlines
+def _clean(text):
     return ''.join(c if c.isalnum() or c in '._-+' else '_' for c in str(text)) or '-'
 
 
 def identity(img, title='', version='', build=''):
-    """The identity line of a complete image (dm/host/romfs_identity.h defines the format and the C reader): its size and an FNV-1a 64 hash of its header and index
-    (the file data is not read, so a 14 GB image takes a moment). Raises ValueError for a cut off or invalid image."""
     size = os.path.getsize(img)
     with open(img, 'rb') as f:
         head = f.read(HEAD.size)
         if len(head) != HEAD.size: raise ValueError(f'not a RomFS image: {img}')
         magic, ioff, isz, _ = HEAD.unpack(head)
         if magic != MAGIC or ioff < HEAD.size or ioff > size or isz != size - ioff: raise ValueError(f'incomplete or invalid RomFS image: {img}')
+        # Match romfs_id_of_image() in dm/host/romfs_identity.h:
+        # hash the 32-byte header first, then the index in little-endian 64-bit words.
         h, rest = _FNV_OFFSET, b''
+        for word in struct.unpack('<4Q', head):
+            h = ((h ^ word) * _FNV_PRIME) & _MASK
         f.seek(ioff)
-        def mix(h, data):
-            for w in struct.unpack(f'<{len(data) // 8}Q', data): h = ((h ^ w) * _FNV_PRIME) & _MASK
-            return h
-        h = mix(h, head)
         left = isz
         while left:
             chunk = f.read(min(left, 8 << 20))
@@ -218,31 +234,51 @@ def identity(img, title='', version='', build=''):
             keep = len(chunk) % 8 if left else 0
             rest = chunk[len(chunk) - keep:]; chunk = chunk[:len(chunk) - keep]
             if not left and len(chunk) % 8: chunk += b'\0' * (8 - len(chunk) % 8)
-            h = mix(h, chunk)
+            words = struct.unpack(f'<{len(chunk) // 8}Q', chunk) if chunk else ()
+            for word in words: h = ((h ^ word) * _FNV_PRIME) & _MASK
     return f'{ID_MAGIC} title={_clean(title)} version={_clean(version)} build={_clean(build)} size={size} index={h:016x}'
 
 
-def parse_identity(text):   # {field: value} of an identity line; size is an int
-    parts = text.split()
-    if not parts or parts[0] != ID_MAGIC: raise ValueError('not an identity line')
-    d = dict(p.split('=', 1) for p in parts[1:] if '=' in p)
-    if 'size' not in d or 'index' not in d: raise ValueError('identity line without size or index')
-    d['size'] = int(d['size']); return d
+def parse_identity(text):
+    if not isinstance(text, str) or not text or '\r' in text or '\0' in text:
+        raise ValueError('invalid identity line')
+    line = text[:-1] if text.endswith('\n') else text
+    if not line or '\n' in line or line != line.strip() or '\t' in line:
+        raise ValueError('invalid identity line')
+    parts = line.split(' ')
+    if len(parts) != 6 or parts[0] != ID_MAGIC or any(not p for p in parts):
+        raise ValueError('invalid identity fields')
+    d = {}
+    for part in parts[1:]:
+        if part.count('=') != 1:
+            raise ValueError('invalid identity field')
+        key, value = part.split('=', 1)
+        if key not in {'title', 'version', 'build', 'size', 'index'} or key in d or not value:
+            raise ValueError('unknown, duplicate or empty identity field')
+        d[key] = value
+    if set(d) != {'title', 'version', 'build', 'size', 'index'}:
+        raise ValueError('identity line is missing required fields')
+    if not d['size'].isascii() or not d['size'].isdecimal() or int(d['size']) <= 0:
+        raise ValueError('invalid identity size')
+    if len(d['index']) != 16 or any(c not in '0123456789abcdef' for c in d['index']):
+        raise ValueError('invalid identity index')
+    d['size'] = int(d['size'])
+    return d
 
 
-def same_identity(a, b):   # two lines name the same image when size and index agree (title, version and build only describe it)
+def same_identity(a, b):
     x, y = parse_identity(a), parse_identity(b)
     return (x['size'], x['index']) == (y['size'], y['index'])
 
 
 if __name__ == '__main__':
     import sys
-    if sys.argv[1:2] == ['--identity']:   # romfs_image.py --identity IMAGE [TITLE [VERSION [BUILD]]]: the identity line of IMAGE
+    if sys.argv[1:2] == ['--identity']:
         try: print(identity(*sys.argv[2:6]))
         except (OSError, ValueError, TypeError) as e: sys.exit(f'[RED] {e}')
         sys.exit(0)
-    ap = argparse.ArgumentParser(description='Pack a RomFS folder into an indexed image')
-    ap.add_argument('--reuse', action='store_true', help='keep the image only while its source tree, packer and image are unchanged')
+    ap = argparse.ArgumentParser(description='Pack an indexed RomFS image')
+    ap.add_argument('--reuse', action='store_true', help='reuse only while source, packer and image are unchanged')
     ap.add_argument('source'); ap.add_argument('image')
     args = ap.parse_args()
     n = pack(args.source, args.image, reuse=args.reuse)
